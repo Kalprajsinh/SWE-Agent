@@ -93,3 +93,65 @@ async def stream_chat(messages: list[dict], model: str | None = None) -> AsyncGe
 
 def is_available() -> bool:
     return bool(QWEN_API_KEY and QWEN_API_KEY.startswith("sk-"))
+
+# import os
+# import asyncio
+# import threading
+# import queue
+# from typing import AsyncGenerator
+# from openai import OpenAI
+# from langsmith import traceable
+
+# ENABLE_THINKING = os.getenv("ENABLE_THINKING", "true").lower() == "true"
+
+# def _client() -> OpenAI:
+
+#     return OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+# @traceable(run_type="llm")
+# def chat(messages: list[dict], model: str | None = None) -> str:
+#     model = model or "llama3.2:latest"
+    
+#     response = _client().chat.completions.create(
+#         model=model,
+#         messages=messages,
+#     )
+#     return response.choices[0].message.content
+
+
+# @traceable(run_type="llm")
+# async def stream_chat(messages: list[dict], model: str | None = None) -> AsyncGenerator[str, None]:
+#     model = model or "llama3.2:latest"
+#     SENTINEL = object()
+#     result_queue: queue.Queue = queue.Queue()
+
+#     def _worker():
+#         try:
+#             response_stream = _client().chat.completions.create(
+#                 model=model,
+#                 messages=messages,
+#                 stream=True
+#             )
+#             for chunk in response_stream:
+#                 if chunk.choices and chunk.choices[0].delta.content:
+#                     result_queue.put(chunk.choices[0].delta.content)
+#         except Exception as exc:
+#             result_queue.put(exc)
+#         finally:
+#             result_queue.put(SENTINEL)
+
+#     thread = threading.Thread(target=_worker, daemon=True)
+#     thread.start()
+
+#     loop = asyncio.get_event_loop()
+#     while True:
+#         item = await loop.run_in_executor(None, result_queue.get)
+#         if item is SENTINEL:
+#             break
+#         if isinstance(item, Exception):
+#             raise item
+#         yield item
+
+
+# def is_available() -> bool:
+#     return True

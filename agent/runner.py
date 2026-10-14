@@ -91,14 +91,23 @@ def _parse_tool_call(text: str) -> dict | None:
         return None
 
 @traceable(run_type="chain")
-async def graph_stream_run(user_message: str, repo: str = "") -> AsyncGenerator[dict, None]:
+async def graph_stream_run(user_message: str, repo: str = "", session_id: str = "default_session") -> AsyncGenerator[dict, None]:
     from agent.graph.graph import agent_graph
+    from infrastructure.redis import get_chat_history, save_chat_history, set_run_status
+    import os
+    
+    set_run_status(session_id, "RUNNING")
+    os.environ["CURRENT_SESSION_ID"] = session_id
+    
+    history = get_chat_history(session_id)
+    
+    if not history:
+        history = [{"role": "system", "content": _build_system_prompt(repo)}]
+        
+    history.append({"role": "user", "content": user_message})
 
     initial_state = {
-        "messages": [
-            {"role": "system", "content": _build_system_prompt(repo)},
-            {"role": "user", "content": user_message},
-        ],
+        "messages": history,
         "task": user_message,
         "repo": repo,
         "steps": 0,
@@ -111,6 +120,9 @@ async def graph_stream_run(user_message: str, repo: str = "") -> AsyncGenerator[
         for node_name, update in event.items():
             msgs = update.get("messages", [])
             for msg in msgs:
+
+                history.append(msg)
+                
                 role = msg.get("role", "")
                 content = msg.get("content", "")
 
@@ -136,7 +148,11 @@ async def graph_stream_run(user_message: str, repo: str = "") -> AsyncGenerator[
                     
             if update.get("done"):
                 yield {"type": "done", "data": ""}
+                save_chat_history(session_id, history)
+                set_run_status(session_id, "COMPLETED")
                 return
 
+    save_chat_history(session_id, history)
+    set_run_status(session_id, "COMPLETED")
     yield {"type": "done", "data": ""}
 
