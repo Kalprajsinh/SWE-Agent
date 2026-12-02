@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
 GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "")
-OAUTH_CALLBACK_URL = "http://localhost:8080/auth/callback"
+OAUTH_CALLBACK_URL = os.getenv("OAUTH_CALLBACK_URL", "http://localhost:8080/auth/callback")
 
 GITHUB_API = "https://api.github.com"
 
