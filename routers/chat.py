@@ -8,11 +8,8 @@ from agent import runner
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-# ─── SSE generator ─────────────────────────────────────────────────────────────
-
 async def _sse_generator(user_message: str, repo: str, session_id: str, is_new: bool):
     if is_new:
-        # Tell the frontend the session id that was created
         yield f"data: {json.dumps({'type': 'session_created', 'data': session_id})}\n\n"
 
     async for event in runner.graph_stream_run(user_message, repo=repo, session_id=session_id):
@@ -20,8 +17,6 @@ async def _sse_generator(user_message: str, repo: str, session_id: str, is_new: 
 
     yield "data: [DONE]\n\n"
 
-
-# ─── POST /chat ────────────────────────────────────────────────────────────────
 
 @router.post("")
 async def chat(request: Request):
@@ -42,7 +37,6 @@ async def chat(request: Request):
 
     is_new = False
     if not incoming_sid:
-        # New conversation — create a session ID and register it
         session_id = str(uuid.uuid4())
         title = (user_message[:47] + "…") if len(user_message) > 50 else user_message
         create_user_session(user["login"], session_id, title)
@@ -60,8 +54,6 @@ async def chat(request: Request):
     )
 
 
-# ─── GET /chat/sessions ────────────────────────────────────────────────────────
-
 @router.get("/sessions")
 async def list_sessions(request: Request):
     session = request.state.session
@@ -74,8 +66,6 @@ async def list_sessions(request: Request):
     return {"sessions": sessions}
 
 
-# ─── GET /chat/sessions/{session_id} ──────────────────────────────────────────
-
 @router.get("/sessions/{session_id}")
 async def get_session_history(session_id: str, request: Request):
     session = request.state.session
@@ -84,12 +74,9 @@ async def get_session_history(session_id: str, request: Request):
 
     from infrastructure.redis import get_chat_history
     history = get_chat_history(session_id)
-    # Filter out system messages before sending to the client
     visible = [m for m in history if m.get("role") in ("user", "assistant")]
     return {"session_id": session_id, "history": visible}
 
-
-# ─── DELETE /chat/sessions/{session_id} ───────────────────────────────────────
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str, request: Request):

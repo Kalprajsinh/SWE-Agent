@@ -1,18 +1,42 @@
-from fastapi import APIRouter, Request, HTTPException
+import os
+from fastapi import APIRouter, Request, HTTPException, Depends
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from agent.github_auth import list_repos
+from db.session import get_db
+from db.models import User
+from core.crypto import decrypt
 
 router = APIRouter(prefix="/repos", tags=["repos"])
 
 
 @router.get("")
-async def get_repos(request: Request):
-    session = request.state.session
-    if not session.get("user"):
+async def get_repos(request: Request, db: AsyncSession = Depends(get_db)):
+    session = getattr(request.state, "session", {})
+    user_info = session.get("user")
+    if not user_info:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    token = session.get("github_token", "")
+    token = ""
+    user_id = session.get("user_id")
+    if user_id:
+        res = await db.execute(select(User).where(User.id == user_id))
+        u = res.scalar_one_or_none()
+        if u and u.encrypted_token:
+            token = decrypt(u.encrypted_token)
+
+    if not token and user_info.get("login"):
+        res = await db.execute(select(User).where(User.github_login == user_info["login"]))
+        u = res.scalar_one_or_none()
+        if u and u.encrypted_token:
+            token = decrypt(u.encrypted_token)
+
     if not token:
-        raise HTTPException(status_code=401, detail="No GitHub token in session")
+        token = os.getenv("GITHUB_PAT", "")
+
+    if not token:
+        raise HTTPException(status_code=401, detail="No GitHub credentials configured for user")
 
     try:
         repos = list_repos(token)

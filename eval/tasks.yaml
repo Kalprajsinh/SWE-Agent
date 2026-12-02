@@ -1,0 +1,41 @@
+# eval/tasks.yaml — SWE-Agent Benchmark Evaluation Set
+tasks:
+  - id: weather-loader
+    repo: kalprajrana/Weather-Web_app
+    task: "Show a loading spinner while the weather request is pending."
+    checks:
+      - cmd: "cd client && npm run build"
+      - file_contains:
+          path: "client/src/Weather.jsx"
+          text: "isLoading"
+
+  - id: todo-border-box
+    repo: kalprajrana/Todo
+    task: "Add border box styling and formatting in all todo list items."
+    checks:
+      - cmd: "npm test"
+      - file_contains:
+          path: "todo.txt"
+          text: "Todo"
+
+  - id: add-unit-tests
+    repo: kalprajrana/sample-python-lib
+    task: "Add unit tests for utils/slugify.py and verify test coverage."
+    checks:
+      - cmd: "pytest -q --cov=utils --cov-fail-under=80"
+
+  - id: explore-repo-structure
+    repo: kalprajrana/Todo
+    task: "Explore the repository structure and verify package configuration."
+    checks:
+      - file_contains:
+          path: "package.json"
+          text: "name"
+
+  - id: docs-setup-guide
+    repo: kalprajrana/Weather-Web_app
+    task: "Add quick start setup and installation instructions to README.md."
+    checks:
+      - file_contains:
+          path: "README.md"
+          text: "npm"
