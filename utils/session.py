@@ -29,7 +29,7 @@ def set_session(response, session: dict):
         value,
         httponly=True,
         samesite="lax",
-        max_age=86400 * 7,  
+        max_age=86400 * 7,
     )
 
 
