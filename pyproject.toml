@@ -1,1 +1,25 @@
+[project]
+name = "swe-agent"
+version = "0.2.0"
+description = "Autonomous AI software engineering agent"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "python-dotenv",
+    "httpx",
+    "requests",
+    "itsdangerous",
+    "chromadb",
+    "redis",
+    "langchain-core",
+    "langgraph",
+    "langsmith",
+    "openai",
+    "cryptography",
+    "docker",
+]
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
