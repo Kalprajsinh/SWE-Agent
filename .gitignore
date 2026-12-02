@@ -3,3 +3,4 @@ workspace/
 __pycache__/
 __init__.py
 .chroma_db/
+output2.txt

@@ -1,0 +1,585 @@
+add a °C / °F toggle button so the weather panel shows only the selected unit (temperature, feels like, wind chill, heat index, dew point) instead of both units at once.
+🤖
+I’ll inspect the weather panel and its rendering logic, then add a single-unit °C/°F toggle and verify the affected values.
+⚙️
+→ list_files()
+{
+  "directory": "kalprajrana_Weather-Web_app"
+}
+✅
+← result
+📄 kalprajrana_Weather-Web_app/README.md
+📁 kalprajrana_Weather-Web_app/client
+📄 kalprajrana_Weather-Web_app/client/README.md
+📄 kalprajrana_Weather-Web_app/client/index.html
+📄 kalprajrana_Weather-Web_app/client/package-lock.json
+📄 kalprajrana_Weather-Web_app/client/package.json
+📁 kalprajrana_Weather-Web_app/client/src
+📄 kalprajrana_Weather-Web_app/client/src/App.css
+📄 kalprajrana_Weather-Web_app/client/src/App.jsx
+📄 kalprajrana_Weather-Web_app/client/src/Weather.jsx
+📄 kalprajrana_Weather-Web_app/client/src/index.css
+📄 kalprajrana_Weather-Web_app/client/src/main.jsx
+📄 kalprajrana_Weather-Web_app/client/tailwind.config.js
+📄 kalprajrana_Weather-Web_app/client/vite.config.js
+📄 kalprajrana_Weather-Web_app/package-lock.json
+📄 kalprajrana_Weather-Web_app/package.json
+📁 kalprajrana_Weather-Web_app/server
+📄 kalprajrana_Weather-Web_app/server/index.js
+📄 kalprajrana_Weather-Web_app/server/package-lock.json
+📄 kalprajrana_Weather-Web_app/server/package.json
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/App.jsx"
+}
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx"
+}
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/App.css"
+}
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/index.css"
+}
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/package.json"
+}
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/index.html"
+}
+✅
+← result
+    1| import Weather from "./Weather";
+    2| 
+    3| 
+    4| function App() {
+    5|     return (
+    6|         <div className="App">
+    7|             <Weather />
+    8|         </div>
+    9|     );
+   10| }
+   11| 
+   12| export default App;
+[lines 1–12 of 12 total]
+✅
+← result
+    1| import React, { useEffect, useState } from 'react';
+    2| import axios from 'axios';
+    3| 
+    4| const Weather = () => {
+    5|     const [city, setCity] = useState('');
+    6|     const [weatherData, setWeatherData] = useState(null);
+    7|     const [error, setError] = useState('');
+    8| 
+    9|     useEffect(() => {
+   10|         const fetchWeatherData = async () => {
+   11|           try {
+   12|             const response = await axios.get('http://localhost:3000/weather/india');
+   13|             setWeatherData(response.data);
+   14|             setError('');
+   15|           } catch (error) {
+   16|             setError('Error fetching weather data');
+   17|             console.error(error);
+   18|           }
+   19|         };
+   20|     
+   21|         fetchWeatherData();
+   22|       }, []);
+   23|       
+   24|     const getWeather = async () => {
+   25|         try {
+   26|             const response = await axios.get(`http://localhost:3000/weather/${city}`);
+   27|             setWeatherData(response.data);
+   28|             setError('');
+   29|         } catch (err) {
+   30|             console.error(err);
+   31|             setError('Could not fetch weather data. Please try again.');
+   32|             setWeatherData(null);
+   33|         }
+   34|     };
+   35| 
+   36|     return (
+   37|         <div className="w-full h-screen bg-[url('https://images.unsplash.com/photo-1544274411-a7afe6230711?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D')] bg-cover overflow-hidden">
+   38|         <div className="w-full h-full bg-black bg-opacity-35">
+   39|             <h1 className=' text-white text-4xl w-auto font-bold p-10 px-14'>Weather App</h1>
+   40| 
+   41|             <div className='flex w-full h-full'>
+   42|                 <div className=' w-1/2 content-start pt-24 px-28'>
+   43|                     <input
+   44|                     className=' p-3 w-11/12 font-semibold text-base bg-inherit text-white border-b-2 placeholder-gray-400 focus:border-black-500 outline-none'
+   45|                     type="text"
+   46|                     value={city}
+   47|                     onChange={(e) => setCity(e.target.value)}
+   48|                     placeholder="Enter city" />
+   49|                     <button className='w-1/12 p-3 font-semibold pl-3 outline-none' onClick={getWeather}><svg xmlns="http://www.w3.org/2000/svg" fill="white" className="bi bi-search size-6" viewBox="0 0 16 16" type='submit'>
+   50|                         <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/>
+   51|                         </svg> 
+   52|                     </button>
+   53| 
+   54|                     <p className=' text-white pt-24'>
+   55|                      {error && <p className=' text-xl font-bold'>{error}</p>}
+   56|                      {we
+... [4416 chars omitted] ...
+bsp;&nbsp;&nbsp;<i className='fas fa-temperature-high'></i>
+  111|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {weatherData.current.heatindex_c}°C / {weatherData.current.heatindex_f}°F</p>
+  112|                             </div>
+  113|                             <div className='flex items-center'>
+  114|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-dewpoint'></i>
+  115|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {weatherData.current.dewpoint_c}°C / {weatherData.current.dewpoint_f}°F</p>
+  116|                             </div>
+  117|                             <div className='flex items-center'>
+  118|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-eye'></i>
+  119|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Visibility: {weatherData.current.vis_km} km / {weatherData.current.vis_miles} miles</p>
+  120|                             </div>
+  121|                             <div className='flex items-center'>
+  122|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-sun'></i>
+  123|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;UV Index: {weatherData.current.uv}</p>
+  124|                             </div>
+  125|                             <div className='flex items-center'>
+  126|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-wind'></i>
+  127|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gusts: {weatherData.current.gust_mph} mph / {weatherData.current.gust_kph}</p>
+  128|                             </div>
+  129|                         </div>
+  130|                     </>
+  131|                 )}
+  132|                 </div>
+  133|             </div>
+  134|         </div>
+  135|         </div>
+  136|     );
+  137| };
+  138| 
+  139| 
+  140| export default Weather
+[lines 1–140 of 140 total]
+✅
+← result
+
+[lines 1–0 of 0 total]
+✅
+← result
+
+[lines 1–0 of 0 total]
+✅
+← result
+    1| {
+    2|   "name": "client",
+    3|   "private": true,
+    4|   "version": "0.0.0",
+    5|   "type": "module",
+    6|   "scripts": {
+    7|     "dev": "vite",
+    8|     "build": "vite build",
+    9|     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+   10|     "preview": "vite preview"
+   11|   },
+   12|   "dependencies": {
+   13|     "axios": "^1.7.2",
+   14|     "cors": "^2.8.5",
+   15|     "react": "^18.2.0",
+   16|     "react-dom": "^18.2.0",
+   17|     "tailwindcss": "^3.4.3"
+   18|   },
+   19|   "devDependencies": {
+   20|     "@types/react": "^18.2.66",
+   21|     "@types/react-dom": "^18.2.22",
+   22|     "@vitejs/plugin-react": "^4.2.1",
+   23|     "eslint": "^8.57.0",
+   24|     "eslint-plugin-react": "^7.34.1",
+   25|     "eslint-plugin-react-hooks": "^4.6.0",
+   26|     "eslint-plugin-react-refresh": "^0.4.6",
+   27|     "tailwindcss": "^3.4.4",
+   28|     "vite": "^5.2.0"
+   29|   }
+   30| }
+[lines 1–30 of 30 total]
+✅
+← result
+    1| <!doctype html>
+    2| <html lang="en">
+    3|   <head>
+    4|     <meta charset="UTF-8" />
+    5|     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    6|     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    7|     <title>Vite + React</title>
+    8|     <link href="https://unpkg.com/tailwindcss@^1.0/dist/tailwind.min.css" rel="stylesheet">
+    9|     <link
+   10|   rel="stylesheet"
+   11|   href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+   12| />
+   13| 
+   14|   </head>
+   15|   <body>
+   16|     <div id="root"></div>
+   17|     <script type="module" src="/src/main.jsx"></script>
+   18|     <script src="https://cdn.tailwindcss.com"></script>
+   19|   </body>
+   20| </html>
+[lines 1–20 of 20 total]
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "start_line": 36,
+  "end_line": 140
+}
+✅
+← result
+   36|     return (
+   37|         <div className="w-full h-screen bg-[url('https://images.unsplash.com/photo-1544274411-a7afe6230711?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D')] bg-cover overflow-hidden">
+   38|         <div className="w-full h-full bg-black bg-opacity-35">
+   39|             <h1 className=' text-white text-4xl w-auto font-bold p-10 px-14'>Weather App</h1>
+   40| 
+   41|             <div className='flex w-full h-full'>
+   42|                 <div className=' w-1/2 content-start pt-24 px-28'>
+   43|                     <input
+   44|                     className=' p-3 w-11/12 font-semibold text-base bg-inherit text-white border-b-2 placeholder-gray-400 focus:border-black-500 outline-none'
+   45|                     type="text"
+   46|                     value={city}
+   47|                     onChange={(e) => setCity(e.target.value)}
+   48|                     placeholder="Enter city" />
+   49|                     <button className='w-1/12 p-3 font-semibold pl-3 outline-none' onClick={getWeather}><svg xmlns="http://www.w3.org/2000/svg" fill="white" className="bi bi-search size-6" viewBox="0 0 16 16" type='submit'>
+   50|                         <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/>
+   51|                         </svg> 
+   52|                     </button>
+   53| 
+   54|                     <p className=' text-white pt-24'>
+   55|                      {error && <p className=' text-xl font-bold'>{error}</p>}
+   56|                      {weatherData && (
+   57|                         <div className='w-full'>
+   58|                             <h2 className=' text-xl font-semiblod flex'>Weather in <p className=' font-bold'> &nbsp;{weatherData.location.name}</p></h2>
+   59|                         <div className='text-center'>
+   60|                             <p className=' text-6xl font-semiblod'>{weatherData.current.temp_c}°C</p>
+   61|                             <p>Temperature</p>
+   62|                         </div>
+   63|                         </div>
+   64|                         )}
+   65|                     </p>
+   66|                 </div>
+   67|                 <div className=' text-white w-1/2 bg-black bg-opacity-45'>
+   68|                  {weatherData && (
+   69|                     <>
+   70|                         <div className='w-full h-20 flex font-semibold place-items-center text-xl'>
+   71|                         <img className=' h-12' src={weatherData.current.condition.icon} alt=""/>
+   72|                         <p>&nbsp;&nbsp;Condition - {weatherData.current.condition.text}</p>
+   73|                         </div>
+   74|                         <hr />
+   75|                         <br />
+   76|                         <div className='w-full flex flex-col space-y-2 font-semibold'>
+   77|        
+... [3104 chars omitted] ...
+sp;&nbsp;&nbsp;<i className='fas fa-temperature-high'></i>
+  111|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {weatherData.current.heatindex_c}°C / {weatherData.current.heatindex_f}°F</p>
+  112|                             </div>
+  113|                             <div className='flex items-center'>
+  114|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-dewpoint'></i>
+  115|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {weatherData.current.dewpoint_c}°C / {weatherData.current.dewpoint_f}°F</p>
+  116|                             </div>
+  117|                             <div className='flex items-center'>
+  118|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-eye'></i>
+  119|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Visibility: {weatherData.current.vis_km} km / {weatherData.current.vis_miles} miles</p>
+  120|                             </div>
+  121|                             <div className='flex items-center'>
+  122|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-sun'></i>
+  123|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;UV Index: {weatherData.current.uv}</p>
+  124|                             </div>
+  125|                             <div className='flex items-center'>
+  126|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-wind'></i>
+  127|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gusts: {weatherData.current.gust_mph} mph / {weatherData.current.gust_kph}</p>
+  128|                             </div>
+  129|                         </div>
+  130|                     </>
+  131|                 )}
+  132|                 </div>
+  133|             </div>
+  134|         </div>
+  135|         </div>
+  136|     );
+  137| };
+  138| 
+  139| 
+  140| export default Weather
+[lines 36–140 of 140 total]
+⚙️
+→ read_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "start_line": 76,
+  "end_line": 116
+}
+✅
+← result
+   76|                         <div className='w-full flex flex-col space-y-2 font-semibold'>
+   77|                             <div className='flex items-center'>
+   78|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-thermometer-half'></i>
+   79|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Temperature: {weatherData.current.temp_c}°C / {weatherData.current.temp_f}°F</p>
+   80|                             </div>
+   81|                             <div className='flex items-center'>
+   82|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-thermometer-three-quarters'></i>
+   83|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Feels Like: {weatherData.current.feelslike_c}°C / {weatherData.current.feelslike_f}°F</p>
+   84|                             </div>
+   85|                             <div className='flex items-center'>
+   86|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-wind'></i>
+   87|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind: {weatherData.current.wind_mph} mph / {weatherData.current.wind_kph} kph ({weatherData.current.wind_dir})</p>
+   88|                             </div>
+   89|                             <div className='flex items-center'>
+   90|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-tachometer-alt'></i>
+   91|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Pressure: {weatherData.current.pressure_mb} mb / {weatherData.current.pressure_in} in</p>
+   92|                             </div>
+   93|                             <div className='flex items-center'>
+   94|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-cloud-rain'></i>
+   95|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Precipitation: {weatherData.current.precip_mm} mm / {weatherData.current.precip_in} in</p>
+   96|                             </div>
+   97|                             <div className='flex items-center'>
+   98|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-tint'></i>
+   99|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Humidity: {weatherData.current.humidity}%</p>
+  100|                             </div>
+  101|                             <div className='flex items-center'>
+  102|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-cloud'></i>
+  103|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Cloud Cover: {weatherData.current.cloud}%</p>
+  104|                             </div>
+  105|                             <div className='flex items-center'>
+  106|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-temperature-low'></i>
+  107|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind Chill: {weatherData.current.windchill_c}°C / {weatherData.current.windchill_f}°F</p>
+  108|                             </div>
+  109|                             <div className='flex items-center'>
+  110|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-temperature-high'></i>
+  111|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {weatherData.current.heatindex_c}°C / {weatherData.current.heatindex_f}°F</p>
+  112|                             </div>
+  113|                             <div className='flex items-center'>
+  114|                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-dewpoint'></i>
+  115|                                 <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {weatherData.current.dewpoint_c}°C / {weatherData.current.dewpoint_f}°F</p>
+  116|                             </div>
+[lines 76–116 of 140 total] — 24 more lines. Call again with start_line=117.
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "    const [weatherData, setWeatherData] = useState(null);\n    const [error, setError] = useState('');\n",
+  "new_str": "    const [weatherData, setWeatherData] = useState(null);\n    const [error, setError] = useState('');\n    const [unit, setUnit] = useState('C');\n\n    const formatTemperature = (celsius, fahrenheit) =>\n        `${unit === 'C' ? celsius : fahrenheit}°${unit}`;\n"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "            <h1 className=' text-white text-4xl w-auto font-bold p-10 px-14'>Weather App</h1>\n",
+  "new_str": "            <div className='flex flex-wrap items-center justify-between gap-4 px-14 pt-10'>\n                <h1 className='text-white text-4xl w-auto font-bold'>Weather App</h1>\n                <div className='flex items-center gap-2' role='group' aria-label='Temperature unit'>\n                    {['C', 'F'].map((option) => (\n                        <button\n                            key={option}\n                            type='button'\n                            aria-pressed={unit === option}\n                            onClick={() => setUnit(option)}\n                            className={`rounded-full border px-4 py-2 font-semibold transition ${unit === option ? 'border-white bg-white text-black' : 'border-white text-white hover:bg-white hover:bg-opacity-20'}`}\n                        >\n                            °{option}\n                        </button>\n                    ))}\n                </div>\n            </div>\n"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                            <p className=' text-6xl font-semiblod'>{weatherData.current.temp_c}°C</p>",
+  "new_str": "                            <p className=' text-6xl font-semiblod'>{formatTemperature(weatherData.current.temp_c, weatherData.current.temp_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Temperature: {weatherData.current.temp_c}°C / {weatherData.current.temp_f}°F</p>",
+  "new_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Temperature: {formatTemperature(weatherData.current.temp_c, weatherData.current.temp_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Feels Like: {weatherData.current.feelslike_c}°C / {weatherData.current.feelslike_f}°F</p>",
+  "new_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Feels Like: {formatTemperature(weatherData.current.feelslike_c, weatherData.current.feelslike_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind Chill: {weatherData.current.windchill_c}°C / {weatherData.current.windchill_f}°F</p>",
+  "new_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind Chill: {formatTemperature(weatherData.current.windchill_c, weatherData.current.windchill_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {weatherData.current.heatindex_c}°C / {weatherData.current.heatindex_f}°F</p>",
+  "new_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {formatTemperature(weatherData.current.heatindex_c, weatherData.current.heatindex_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ edit_file()
+{
+  "file_path": "kalprajrana_Weather-Web_app/client/src/Weather.jsx",
+  "old_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {weatherData.current.dewpoint_c}°C / {weatherData.current.dewpoint_f}°F</p>",
+  "new_str": "                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {formatTemperature(weatherData.current.dewpoint_c, weatherData.current.dewpoint_f)}</p>"
+}
+✅
+← result
+OK: edited 'kalprajrana_Weather-Web_app/client/src/Weather.jsx'
+⚙️
+→ git_diff()
+{
+  "repo_dir": "kalprajrana_Weather-Web_app"
+}
+✅
+← result
+diff --git a/client/src/Weather.jsx b/client/src/Weather.jsx
+index 0101862..82f4106 100644
+--- a/client/src/Weather.jsx
++++ b/client/src/Weather.jsx
+@@ -5,6 +5,10 @@ const Weather = () => {
+     const [city, setCity] = useState('');
+     const [weatherData, setWeatherData] = useState(null);
+     const [error, setError] = useState('');
++    const [unit, setUnit] = useState('C');
++
++    const formatTemperature = (celsius, fahrenheit) =>
++        `${unit === 'C' ? celsius : fahrenheit}°${unit}`;
+ 
+     useEffect(() => {
+         const fetchWeatherData = async () => {
+@@ -36,7 +40,22 @@ const Weather = () => {
+     return (
+         <div className="w-full h-screen bg-[url('https://images.unsplash.com/photo-1544274411-a7afe6230711?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D')] bg-cover overflow-hidden">
+         <div className="w-full h-full bg-black bg-opacity-35">
+-            <h1 className=' text-white text-4xl w-auto font-bold p-10 px-14'>Weather App</h1>
++            <div className='flex flex-wrap items-center justify-between gap-4 px-14 pt-10'>
++                <h1 className='text-white text-4xl w-auto font-bold'>Weather App</h1>
++                <div className='flex items-center gap-2' role='group' aria-label='Temperature unit'>
++                    {['C', 'F'].map((option) => (
++                        <button
++                            key={option}
++                            type='button'
++                            aria-pressed={unit === option}
++                            onClick={() => setUnit(option)}
++                            className={`rounded-full border px-4 py-2 font-semibold transition ${unit === option ? 'border-white bg-white text-black' : 'border-white text-white hover:bg-white hover:bg-opacity-20'}`}
++                        >
++                            °{option}
++                        </button>
++                    ))}
++                </div>
++            </div>
+ 
+             <div className='flex w-full h-full'>
+                 <div className=' w-1/2 content-start pt-24 px-28'>
+@@ -57,7 +76,7 @@ const Weather = () => {
+                         <div className='w-full'>
+                             <h2 className=' text-xl font-semiblod flex'>Weather in <p className=' font-bold'> &nbsp;{weatherData.location.name}</p></h2>
+                         <div className='text-center'>
+-                            <p className=' text-6xl font-semiblod'>{weatherData.current.temp_c}°C</p>
++                            <p className=' text-6xl font-semiblod'>{formatTemperature(weatherData.current.temp_c, weatherData.current.temp_f)}</p>
+                             <p>Temperature</p>
+                         </div>
+                         </div>
+@@ -76,11 +95,11 @@ const Weather = () => {
+                         <div className='w-full flex flex-col space-y-2 font-semibold'>
+                             <div className='flex items-center'>
+                             
+... [961 chars omitted] ...
+      </div>
+                             <div className='flex items-center'>
+                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-wind'></i>
+@@ -104,15 +123,15 @@ const Weather = () => {
+                             </div>
+                             <div className='flex items-center'>
+                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-temperature-low'></i>
+-                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind Chill: {weatherData.current.windchill_c}°C / {weatherData.current.windchill_f}°F</p>
++                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Wind Chill: {formatTemperature(weatherData.current.windchill_c, weatherData.current.windchill_f)}</p>
+                             </div>
+                             <div className='flex items-center'>
+                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-temperature-high'></i>
+-                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {weatherData.current.heatindex_c}°C / {weatherData.current.heatindex_f}°F</p>
++                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Heat Index: {formatTemperature(weatherData.current.heatindex_c, weatherData.current.heatindex_f)}</p>
+                             </div>
+                             <div className='flex items-center'>
+                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-dewpoint'></i>
+-                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {weatherData.current.dewpoint_c}°C / {weatherData.current.dewpoint_f}°F</p>
++                                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Dew Point: {formatTemperature(weatherData.current.dewpoint_c, weatherData.current.dewpoint_f)}</p>
+                             </div>
+                             <div className='flex items-center'>
+                                 &nbsp;&nbsp;&nbsp;&nbsp;<i className='fas fa-eye'></i>
+⚙️
+→ run_command()
+{
+  "cmd": "npm run build",
+  "repo_dir": "kalprajrana_Weather-Web_app/client",
+  "timeout": 300
+}
+✅
+← result
+[exit 127]
+
+> client@0.0.0 build
+> vite build
+
+
+[stderr]
+sh: 1: vite: not found
+⚙️
+→ run_command()
+{
+  "cmd": "git diff --check && git status --short",
+  "repo_dir": "kalprajrana_Weather-Web_app",
+  "timeout": 300
+}
+✅
+← result
+M client/src/Weather.jsx
+🤖
+Implemented the °C / °F toggle in `client/src/Weather.jsx`.
+
+- Added Celsius/Fahrenheit buttons with active-state styling and `aria-pressed`.
+- Updated temperature, feels like, wind chill, heat index, and dew point to display only the selected unit.
+- Preserved weather fetching and existing layout.
+
+Verification:
+- `git diff --check` passed.
+- Build could not run because dependencies are not installed (`vite: not found`).
+User
+create pull request
+⚙️
+→ create_pr()
+{
+  "owner": "kalprajrana",
+  "pr_body": "Adds a °C / °F toggle to the weather panel and updates temperature, feels like, wind chill, heat index, and dew point to display only the selected unit.\n\nVerification: `git diff --check` passed. Build was not run because project dependencies are not installed (`vite: not found`).",
+  "pr_title": "Add Celsius/Fahrenheit toggle to weather panel",
+  "branch_name": "agent/add-temperature-unit-toggle",
+  "commit_message": "Add Celsius/Fahrenheit toggle to weather panel",
+  "repo": "Weather-Web_app"
+}
+✅
+← result
+✅ Pull Request created successfully!
+🔗 https://github.com/kalprajrana/Weather-Web_app/pull/2
+Pull Request successfully opened!
+View on GitHub
+🤖
+Pull request created successfully: [#2 — Add Celsius/Fahrenheit toggle to weather panel](https://github.com/kalprajrana/Weather-Web_app/pull/2).
+
