@@ -1,0 +1,187 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="AI SWE-Agent Architecture Diagram">
+
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+
+    <linearGradient id="accentPurple" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b78c8"/>
+      <stop offset="100%" stop-color="#b09bdc"/>
+    </linearGradient>
+
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5784B1"/>
+    </marker>
+
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8265AB"/>
+    </marker>
+
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#57966D"/>
+    </marker>
+
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D58B32"/>
+    </marker>
+
+    <style>
+      .title {
+        font: 700 15px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        fill: #263747;
+      }
+
+      .sub {
+        font: 500 11.5px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        fill: #536477;
+      }
+
+      .chip {
+        font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        fill: #536477;
+      }
+
+      .edge {
+        font: 600 11px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        fill: #426F9D;
+      }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="1" y="1" width="958" height="558" rx="16"
+    fill="url(#bgGrad)" stroke="#DCE4EC" stroke-width="1.5"/>
+
+  <!-- 1. Next.js Frontend -->
+  <rect x="210" y="24" width="540" height="72" rx="12"
+    fill="#F2EFFA" stroke="#8265AB" stroke-width="1.6"/>
+
+  <rect x="210" y="24" width="540" height="5" rx="3"
+    fill="url(#accentPurple)"/>
+
+  <text x="480" y="51" text-anchor="middle" class="title">Next.js 16 Frontend (Vercel)</text>
+  <text x="480" y="72" text-anchor="middle" class="sub">Chat UI (/)  •  GitHub Auth (/login)  •  Repos (/repos)  •  Live Runs (/runs/[id])</text>
+
+  <!-- Arrow: Next.js <-> FastAPI -->
+  <line x1="480" y1="96" x2="480" y2="140"
+    stroke="#5784B1" stroke-width="1.8"
+    marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+
+  <rect x="492" y="106" width="142" height="22" rx="6"
+    fill="#EDF3F9" stroke="#A9C1D8" stroke-width="1"/>
+
+  <text x="563" y="121" text-anchor="middle" class="edge">HTTPS + SSE Stream</text>
+
+  <!-- 2. FastAPI Backend -->
+  <rect x="160" y="142" width="640" height="74" rx="12"
+    fill="#EAF4F9" stroke="#6A9CB7" stroke-width="1.6"/>
+
+  <text x="480" y="169" text-anchor="middle" class="title">FastAPI Backend &amp; Async Worker (Render Docker)</text>
+  <text x="480" y="191" text-anchor="middle" class="sub">/auth (Fernet + Opaque Session)   •   /repos   •   /chat (SSE)   •   /runs (Background Execution)</text>
+
+  <!-- Connectors from FastAPI to Middle Row -->
+  <line x1="250" y1="216" x2="155" y2="262"
+    stroke="#5784B1" stroke-width="1.7" marker-end="url(#arrowBlue)"/>
+
+  <line x1="480" y1="216" x2="480" y2="262"
+    stroke="#D58B32" stroke-width="1.7"
+    marker-start="url(#arrowAmber)" marker-end="url(#arrowAmber)"/>
+
+  <line x1="710" y1="216" x2="805" y2="262"
+    stroke="#8265AB" stroke-width="1.7" marker-end="url(#arrowPurple)"/>
+
+  <!-- Blue dotted connector: drawn behind the boxes -->
+  <path d="M 659 348 L 303 348"
+    stroke="#5784B1"
+    stroke-width="1.5"
+    stroke-dasharray="5,4"
+    marker-end="url(#arrowBlue)"
+    fill="none"/>
+
+  <!-- 3A. PostgreSQL + pgvector -->
+  <rect x="36" y="264" width="265" height="104" rx="11"
+    fill="#EAF2FA" stroke="#5784B1" stroke-width="1.6"/>
+
+  <text x="168" y="290" text-anchor="middle" class="title">PostgreSQL (Supabase)</text>
+  <text x="168" y="313" text-anchor="middle" class="sub">users (encrypted tokens) &amp; sessions</text>
+  <text x="168" y="332" text-anchor="middle" class="sub">runs &amp; ordered run_events (replay)</text>
+  <text x="168" y="351" text-anchor="middle" class="chip">pgvector chunks + repo_index_state</text>
+
+  <!-- 3B. Redis Pub/Sub -->
+  <rect x="347" y="264" width="266" height="104" rx="11"
+    fill="#FFF0DF" stroke="#D58B32" stroke-width="1.6"/>
+
+  <text x="480" y="290" text-anchor="middle" class="title">Redis (Pub/Sub &amp; Cache)</text>
+  <text x="480" y="313" text-anchor="middle" class="sub">Real-time SSE event broadcast</text>
+  <text x="480" y="332" text-anchor="middle" class="sub">Chat sessions &amp; cancel flags</text>
+  <text x="480" y="351" text-anchor="middle" class="chip">Rate limits (10/day, 2 concurrent)</text>
+
+  <!-- 3C. Hybrid RAG -->
+  <rect x="659" y="264" width="265" height="104" rx="11"
+    fill="#F0EAF8" stroke="#8265AB" stroke-width="1.6"/>
+
+  <text x="791" y="290" text-anchor="middle" class="title">Hybrid RAG Engine</text>
+  <text x="791" y="313" text-anchor="middle" class="sub">Commit-aware AST code chunker</text>
+  <text x="791" y="332" text-anchor="middle" class="sub">HNSW Vector + tsvector BM25</text>
+  <text x="791" y="351" text-anchor="middle" class="chip">Reciprocal Rank Fusion (k=60)</text>
+
+  <!-- Connector: FastAPI / Worker -> Agent Loop & Sandbox -->
+  <line x1="250" y1="368" x2="250" y2="412"
+    stroke="#8265AB" stroke-width="1.7" marker-end="url(#arrowPurple)"/>
+
+  <line x1="480" y1="368" x2="480" y2="412"
+    stroke="#D58B32" stroke-width="1.7" marker-end="url(#arrowAmber)"/>
+
+  <line x1="740" y1="368" x2="740" y2="412"
+    stroke="#57966D" stroke-width="1.7" marker-end="url(#arrowGreen)"/>
+
+  <!-- 4A. LangGraph + LLM Failover -->
+  <rect x="36" y="414" width="430" height="118" rx="11"
+    fill="#F2EFFA" stroke="#8265AB" stroke-width="1.6"/>
+
+  <text x="251" y="440" text-anchor="middle" class="title">LangGraph Loop &amp; LLM Failover</text>
+
+  <rect x="60" y="454" width="110" height="30" rx="7"
+    fill="#E8E1F4" stroke="#9B83C1" stroke-width="1.2"/>
+
+  <text x="115" y="473" text-anchor="middle" class="chip">llm_node</text>
+
+  <line x1="170" y1="469" x2="196" y2="469"
+    stroke="#8265AB" stroke-width="1.6" marker-end="url(#arrowPurple)"/>
+
+  <rect x="198" y="454" width="110" height="30" rx="7"
+    fill="#E8E1F4" stroke="#9B83C1" stroke-width="1.2"/>
+
+  <text x="253" y="473" text-anchor="middle" class="chip">tool_node</text>
+
+  <line x1="308" y1="469" x2="334" y2="469"
+    stroke="#8265AB" stroke-width="1.6" marker-end="url(#arrowPurple)"/>
+
+  <rect x="336" y="454" width="110" height="30" rx="7"
+    fill="#E8E1F4" stroke="#9B83C1" stroke-width="1.2"/>
+
+  <text x="391" y="473" text-anchor="middle" class="chip">decide_node</text>
+
+  <text x="251" y="512" text-anchor="middle" class="sub">OneAI sequential failover (3 models) / Ollama  •  LangSmith traced</text>
+
+  <!-- Arrow: LangGraph <-> Docker Sandbox -->
+  <line x1="466" y1="473" x2="508" y2="473"
+    stroke="#57966D" stroke-width="1.8"
+    marker-start="url(#arrowGreen)" marker-end="url(#arrowGreen)"/>
+
+  <!-- 4B. Docker Sandbox & GitHub -->
+  <rect x="510" y="414" width="414" height="118" rx="11"
+    fill="#E7F4EA" stroke="#57966D" stroke-width="1.6"/>
+
+  <text x="717" y="440" text-anchor="middle" class="title">Docker Sandbox &amp; GitHub Tools</text>
+
+  <text x="717" y="464" text-anchor="middle" class="sub">Isolated container (2GB RAM, 2 CPU, no-new-privileges, no tokens)</text>
+
+  <text x="717" y="486" text-anchor="middle" class="chip">edit_file  •  run_command  •  git_diff  •  search_codebase</text>
+
+  <text x="717" y="512" text-anchor="middle" class="sub">Workspace fallback on Render  •  Creates branch &amp; opens GitHub PR</text>
+
+</svg>

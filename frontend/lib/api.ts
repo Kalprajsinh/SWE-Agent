@@ -1,4 +1,12 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+const DEFAULT_PROD_API = "https://swe-agent-syyu.onrender.com";
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  (isLocalHost ? "http://localhost:8080" : DEFAULT_PROD_API)
+).replace(/\/+$/, "");
 
 export interface User {
   id?: number;

@@ -4,7 +4,11 @@ from urllib.parse import urlencode
 
 GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
 GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "")
-OAUTH_CALLBACK_URL = os.getenv("OAUTH_CALLBACK_URL", "http://localhost:8080/auth/callback")
+_IS_RENDER = os.getenv("RENDER", "").lower() == "true"
+OAUTH_CALLBACK_URL = os.getenv(
+    "OAUTH_CALLBACK_URL",
+    "https://swe-agent-syyu.onrender.com/auth/callback" if _IS_RENDER else "http://localhost:8080/auth/callback",
+)
 
 GITHUB_API = "https://api.github.com"
 

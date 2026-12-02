@@ -52,6 +52,8 @@ if not allowed_origins:
         "http://127.0.0.1:8080",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "https://swe-agent-three.vercel.app",
+        "https://swe-agent-syyu.onrender.com",
     ]
 
 app.add_middleware(
@@ -74,8 +76,9 @@ async def session_middleware(request: Request, call_next):
     new_value = dump_session(clean_session)
     old_value = request.cookies.get(SESSION_COOKIE, "")
     if new_value != old_value:
-        same_site = os.getenv("COOKIE_SAMESITE", "lax")
-        cookie_secure = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+        is_render = os.getenv("RENDER", "").lower() == "true"
+        same_site = os.getenv("COOKIE_SAMESITE", "none" if is_render else "lax")
+        cookie_secure = os.getenv("COOKIE_SECURE", "true" if is_render else "false").lower() == "true"
         response.set_cookie(
             SESSION_COOKIE,
             new_value,
@@ -96,7 +99,9 @@ app.include_router(runs_router)
 @app.get("/health")
 async def health():
     base_url, _, model = llm._get_config()
-    if "generativelanguage" in base_url or "gemini" in model.lower():
+    if "oneaiapikey" in base_url:
+        provider = "OneAI API"
+    elif "generativelanguage" in base_url or "gemini" in model.lower():
         provider = "Google Gemini"
     elif "11434" in base_url or "ollama" in base_url.lower():
         provider = "Ollama"

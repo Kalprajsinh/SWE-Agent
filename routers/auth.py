@@ -104,7 +104,8 @@ async def oauth_callback(
     db: AsyncSession = Depends(get_db),
 ):
     if error:
-        frontend_url = os.getenv("FRONTEND_URL", "").rstrip("/")
+        default_fe = "https://swe-agent-three.vercel.app" if os.getenv("RENDER", "").lower() == "true" else ""
+        frontend_url = os.getenv("FRONTEND_URL", default_fe).rstrip("/")
         return RedirectResponse(f"{frontend_url}/?error={error}")
 
     expected_state = request.state.session.get("oauth_state", "")
@@ -129,7 +130,8 @@ async def oauth_callback(
     }
     request.state.session["oauth"] = True
 
-    frontend_url = os.getenv("FRONTEND_URL", "").rstrip("/")
+    default_fe = "https://swe-agent-three.vercel.app" if os.getenv("RENDER", "").lower() == "true" else ""
+    frontend_url = os.getenv("FRONTEND_URL", default_fe).rstrip("/")
     return RedirectResponse(f"{frontend_url}/?auth=success")
 
 

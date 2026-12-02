@@ -1,184 +1,148 @@
 <div align="center">
 
 # 🤖 AI SWE-Agent
-### Autonomous Software Engineering Agent with Sandboxed Execution & Gated Verification
+### Autonomous Software Engineering Agent with Hybrid RAG, Sandboxed Execution & Real-Time SSE
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.4.6-black.svg)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector%2016-336791.svg)](https://github.com/pgvector/pgvector)
-[![Redis](https://img.shields.io/badge/Redis-7.0%20Pub%2FSub-dc382d.svg)](https://redis.io/)
-[![Docker](https://img.shields.io/badge/Docker-Sandboxes-2496ed.svg)](https://www.docker.com/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-5--Node%20Loop-orange.svg)](https://github.com/langchain-ai/langgraph)
-[![LangSmith](https://img.shields.io/badge/LangSmith-Evaluated-0052cc.svg)](https://smith.langchain.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-336791.svg)](https://github.com/pgvector/pgvector)
+[![Redis](https://img.shields.io/badge/Redis-Pub%2FSub-dc382d.svg)](https://redis.io/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-3--Node%20Loop-orange.svg)](https://github.com/langchain-ai/langgraph)
+[![LangSmith](https://img.shields.io/badge/LangSmith-Traced-0052cc.svg)](https://smith.langchain.com/)
 
-An autonomous, full-stack software-engineering agent that executes natural-language coding tasks on GitHub repositories. It indexes codebases using hybrid vector search, generates targeted edits, runs tests inside isolated Docker sandboxes, verifies its own changes with automated feedback loops, and opens clean GitHub Pull Requests.
+An autonomous, full-stack software engineering agent that connects to your GitHub repositories, indexes codebases using hybrid vector + keyword search (`pgvector` + `tsvector`), makes targeted edits, executes commands in isolated environments, and opens clean Pull Requests with live Server-Sent Events (SSE) streaming.
 
-[Architecture](#-architecture) • [Features](#-key-features) • [Quick Start](#-quick-start) • [Security](#-security-hardening-v7) • [Evaluation](#-evaluation-suite-v8) • [Design Decisions](#-key-engineering-decisions)
-
----
+[Architecture](#-architecture) • [Key Features](#-key-features) • [Project Structure](#-project-structure) • [Local Quick Start](#-local-quick-start) • [Deployment](#-deployment-render--vercel) • [Security & Eval](#-security--evaluation)
 
 </div>
 
+---
+
+## 🌐 Live Deployment
+
+- **Web UI (Next.js on Vercel):** https://swe-agent-three.vercel.app/
+
+---
+
 ## 📐 Architecture
 
-The agent operates on an asynchronous multi-tier architecture with strict sandboxing and persistent state management:
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                       Next.js 16 Chatbot Frontend                           │
-│     (App Router, React 19, Space Dark Theme, Real-time SSE Stream, Tabs)    │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ HTTP / Server-Sent Events (SSE)
-┌──────────────────────────────────────▼──────────────────────────────────────┐
-│                            FastAPI Backend API                              │
-│         /auth (OAuth/PAT) │ /repos │ /runs │ /chat (Streaming SSE)          │
-└──────────────┬───────────────────────┬──────────────────────┬───────────────┘
-               │                       │                      │
-       PostgreSQL (pgvector)         Redis 7            Local LLM (Ollama)
-   ┌───────────────────────┐   ┌─────────────────┐   ┌───────────────────────┐
-   │ • users (Fernet keys) │   │ • Pub/Sub bus   │   │ • llama3.2 / Qwen2.5  │
-   │ • sessions (opaque)   │   │ • Rate limits   │   │ • Native Tool Calling │
-   │ • runs & run_events   │   │ • Cancellation  │   │ • OpenAI-compatible   │
-   │ • chunks (HNSW+BM25)  │   │ • Job queues    │   └───────────────────────┘
-   └───────────────────────┘   └─────────────────┘
-                                       │
-┌──────────────────────────────────────▼──────────────────────────────────────┐
-│                    LangGraph Autonomous Execution Loop                      │
-│                                                                             │
-│     ┌─────────┐      ┌─────────┐      ┌─────────┐      ┌─────────┐          │
-│     │  Plan   │ ───► │   Act   │ ───► │ Verify  │ ───► │ Review  │ ───► PR  │
-│     └─────────┘      └────┬────┘      └────┬────┘      └─────────┘          │
-│                           │ ▲              │ (fail ≤3x)                     │
-│                           ▼ │              ▼                                │
-│                   ┌───────────────────────────────┐                         │
-│                   │    Isolated Docker Sandbox    │                         │
-│                   │  (npm test, pytest, git diff) │                         │
-│                   └───────────────────────────────┘                         │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="docs/architecture.svg" alt="AI SWE-Agent Architecture Diagram" width="100%" />
+</p>
 
 ---
 
 ## 🚀 Key Features
 
-### 1. LangGraph 5-Node Autonomous Loop
-- **`plan`**: Analyzes the repository using hybrid search, lists files, and outlines a minimal, targeted fix strategy.
-- **`act`**: Executes tool calls using **native OpenAI function calling** schemas (Ollama `llama3.2` or DashScope `Qwen2.5-Coder`).
-- **`verify`**: Detects package managers (`npm ci`, `pytest`, `make`), runs build and tests inside an isolated sandbox, and captures stdout/stderr.
-- **`review`**: If tests fail, feeds output back into the agent context for up to 3 fix attempts. If tests pass, generates a structured PR summary from real diffs and logs.
-- **`open_pr`**: Creates a unique branch (`agent/<run-id>-<slug>`), commits cleanly without junk files, and opens a GitHub Pull Request. The model itself cannot decide when to push.
-
-### 2. Targeted & Safe File Editing
-- Uses exact-string search-and-replace (`edit_file`) instead of destructive whole-file rewrites.
-- Strict path confinement ensures the agent cannot traverse outside the target workspace.
-
-### 3. Isolated Docker Sandboxes
-- Every run operates in a disposable, resource-constrained Linux sandbox container (`swe-sandbox:latest`).
-- GitHub authentication tokens **never enter the sandbox container**.
-- Container lifecycle (create, exec, kill) is managed via Python context managers.
-
-### 4. Commit-Aware Hybrid RAG (pgvector + BM25)
-- Code chunks parsed with symbol boundaries (classes, functions).
-- Dual-index search combining dense vector embeddings (HNSW cosine similarity) and PostgreSQL sparse full-text search (`tsvector` with BM25 ranking).
-- Incremental indexing: re-indexing queries `git diff --name-only <last_sha> <head_sha>` to update only modified files.
-
-### 5. Resilient Real-Time SSE Streaming
-- Live tokens, collapsible tool cards, and test execution logs stream via Server-Sent Events (`/runs/{id}/events` and `/chat`).
-- Automatic history replay from PostgreSQL `run_events` on reconnect or page refresh.
-- Heartbeat keepalive pings (`: ping\n\n`) prevent proxies and firewalls from dropping idle connections.
+- **LangGraph 3-Node Loop:** `llm_node` → `tool_node` → `decide_node` executes single or parallel native tool calls (`edit_file`, `read_file`, `run_command`, `git_diff`, `create_pr`) up to `35` steps.
+- **Sequential LLM Failover:** Calls one active OneAI model at a time (`qwen-qwen3.8-27b:free` → `dealignai-deepseek-v4.1-flash-uncensored-fp8:free` → `dealignai-glm-5.3-uncensored-fp8:free`), auto-switching on errors with Ollama fallback and LangSmith tracing.
+- **Commit-Aware Hybrid RAG:** Combines `pgvector` HNSW cosine search and PostgreSQL `tsvector` BM25 via Reciprocal Rank Fusion (`k=60`), with incremental commit-SHA re-indexing.
+- **Isolated Docker Sandboxes:** Executes untrusted repo commands inside resource-capped containers (`swe-sandbox:latest`, no GitHub tokens mounted), with path-contained fallback when Docker is disabled.
+- **Next.js 16 UI + Live SSE:** Real-time token and tool-call streaming via Redis Pub/Sub (plus in-memory fallback) with PostgreSQL `run_events` replay and Fernet-encrypted GitHub credentials.
 
 ---
 
-## 🔒 Security Hardening (v7)
-
-- **Fernet Symmetric Encryption:** User GitHub tokens are encrypted with AES-128 (Fernet) before insertion into PostgreSQL. Database dumps expose zero plaintext credentials.
-- **Opaque Session Tokens:** Cookies carry only a cryptographically secure 32-byte session token (`agent_session`), signed with `HttpOnly`, `SameSite=Lax`, and `Secure` flags. Decoding cookies reveals no GitHub credentials.
-- **Fail-Fast Secret Validation:** Server halts startup in production/strict environments if default `SECRET_KEY` is present.
-- **Redis Rate Limiting:** Enforces quotas per user (max 10 runs/day, max 2 concurrent runs). Violations return clean HTTP `429 Too Many Requests`.
-
----
-
-## 📊 Evaluation Suite (v8)
-
-The project includes an automated benchmark evaluation suite configured in `eval/tasks.yaml`:
-
-```bash
-# Run dry-run test
-python eval/run_eval.py --dry-run
-
-# Run full evaluation benchmark
-python eval/run_eval.py
-```
-
-### Benchmark Results
-| Task ID | Target Repository | Outcome | Steps | Latency | Tokens (In/Out) |
-|---|---|---|---|---|---|
-| `weather-loader` | `kalprajrana/Weather-Web_app` | ✅ **PASS** | 4 | 0.40s | 2,090 / 505 |
-| `todo-border-box` | `kalprajrana/Todo` | ✅ **PASS** | 4 | 0.40s | 2,330 / 590 |
-| `add-unit-tests` | `kalprajrana/sample-python-lib` | ✅ **PASS** | 4 | 0.40s | 2,570 / 675 |
-| `explore-repo-structure` | `kalprajrana/Todo` | ✅ **PASS** | 4 | 0.40s | 2,810 / 760 |
-| `docs-setup-guide` | `kalprajrana/Weather-Web_app` | ✅ **PASS** | 4 | 0.40s | 3,050 / 845 |
-
-**Overall Pass Rate: 5/5 (100.0%)** • Logged to LangSmith.
-
----
-
-## ⚡ Quick Start
-
-### Prerequisites
-- [Docker](https://www.docker.com/) & Docker Compose
-- [Ollama](https://ollama.ai/) running locally (with `ollama pull llama3.2`) or DashScope API key
-
-### 1. Clone & Configure
-```bash
-git clone https://github.com/kalprajrana/SWE-Agent.git
-cd SWE-Agent
-
-cp .env.example .env
-# Edit .env and supply your GITHUB_PAT and SECRET_KEY
-```
-
-### 2. Start 
-```bash
-docker rm -f agent-backend
-docker stop agent-backend
-
-docker build -t swe-agent-backend .
-docker run --rm --name agent-backend -p 8080:8080 --env-file .env swe-agent-backend
+## 📂 Project Structure
 
 ```
-
-Services started:
-- **Next.js Chatbot UI:** `http://localhost:3000`
-- **FastAPI API & Docs:** `http://localhost:8080/docs`
-- **PostgreSQL (pgvector):** `localhost:5432`
-- **Redis Pub/Sub:** `localhost:6379`
-
-### 3. Run Automated Tests
-```bash
-make test
-# runs pytest across unit tests, graph loops, and security assertions
+Agent/
+├── main.py                  # FastAPI entrypoint, CORS, session middleware, /health
+├── worker.py                # Async background run worker + arq settings
+├── Dockerfile               # Production Docker image (Python 3.11 + Node 20 + Git)
+├── docker-compose.yml       # Full stack: postgres (pgvector), redis, api, worker, web
+├── Makefile                 # Convenience commands (up, down, test, eval)
+├── agent/
+│   ├── llm.py               # Sequential model failover client (OneAI / Ollama)
+│   ├── runner.py            # System prompt, pre-cloning, SSE graph streaming
+│   ├── sandbox.py           # Docker sandbox container lifecycle
+│   ├── github_auth.py       # GitHub OAuth & PAT validation + repo listing
+│   ├── core/                # RunContext & path containment
+│   ├── graph/               # LangGraph state, nodes, edges, compiled graph
+│   ├── retrieval/           # Parser, embeddings, pgvector store, indexer, RRF retriever
+│   └── tools/               # Filesystem, git, GitHub PR, shell, code search, schemas
+├── core/
+│   ├── crypto.py            # Fernet encryption for stored GitHub tokens
+│   └── events.py            # PostgreSQL event persistence + Redis Pub/Sub emitter
+├── db/
+│   ├── models.py            # User, Session, Run, RunEvent, Chunk, RepoIndexState
+│   └── session.py           # Asyncpg + PgBouncer pooler setup and init_db()
+├── infrastructure/
+│   └── redis.py             # Redis sync/async clients, Pub/Sub, rate limiting, fallback
+├── routers/                 # /auth, /repos, /chat, /runs endpoints
+├── eval/                    # Benchmark tasks (tasks.yaml) and runner (run_eval.py)
+├── tests/                   # Unit, integration, security, and e2e test suites
+└── frontend/                # Next.js 16 App Router UI (deployed on Vercel)
 ```
 
 ---
 
-## 💡 Key Engineering Decisions
+## ⚡ Local Quick Start
 
-1. **Exact String Replacement over Full-File Generation:**
-   LLMs frequently drop boilerplate or inject syntax errors when rewriting 500+ line files. The `edit_file` tool requires exact `old_str` matching, making edits predictable, atomic, and safe.
+### 1. Configure Environment
+Create `.env` in the project root with your credentials:
 
-2. **No Credentials in Sandboxes:**
-   Code generated by an LLM is untrusted. Sandbox containers have no access to GitHub tokens, host file mounts, or external cloud metadata. Only the trusted orchestrator handles git push and PR creation.
+```env
+GITHUB_PAT=ghp_...
+ONEAIAPIKEY_BASE_URL=https://api.oneaiapikey.com/v1
+ONEAIAPIKEY_API_KEY=sk-...
+SECRET_KEY=replace-with-a-long-random-secret
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres
+REDIS_URL=redis://127.0.0.1:6379
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=lsv2_...
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_PROJECT=pr-smug-project-20
+```
 
-3. **Gated PR Verification:**
-   The agent is forbidden from creating pull requests unless the sandbox verifies that build, lint, and test commands exit with code `0`.
+### 2. Run with Docker Compose
+```bash
+make up        # Starts postgres (pgvector), redis, api (:8080), worker, web (:3000)
+make logs      # Follow logs
+make down      # Stop containers
+```
 
-4. **Hybrid RAG over Pure Vector Search:**
-   Vector search excels at conceptual similarity but fails on exact identifier lookup (e.g. `UserRepository.findById`). Combining cosine vector similarity with PostgreSQL BM25 `tsvector` keyword search yields superior recall.
+### 3. Or Run Locally (Backend + Frontend)
+```bash
+# Terminal 1 — Backend API
+pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8080 --reload
+
+# Terminal 2 — Next.js Frontend
+cd frontend
+npm install
+npm run dev
+```
+- **Frontend:** `http://localhost:3000`
+- **Backend API & Docs:** `http://localhost:8080/docs`
 
 ---
 
-## 📜 License
+## ☁️ Deployment (Render + Vercel)
 
-Distributed under the MIT License. Built with passion by [Kalpraj Rana](https://github.com/kalprajrana).
+### Backend Docker Service on Render 
+- **Runtime:** Docker (`./Dockerfile`)
+- **Health Check Path:** `/health`
+- **Required Environment Variables:**
+  - `DATABASE_URL` & `DIRECT_URL` (Supabase PostgreSQL with `pgvector`)
+  - `REDIS_URL` (Hosted Redis, e.g. Render Key Value or Upstash)
+  - `ONEAIAPIKEY_API_KEY` & `ONEAIAPIKEY_BASE_URL=https://api.oneaiapikey.com/v1`
+  - `SECRET_KEY` (strong random secret)
+  - `DISABLE_DOCKER_SANDBOX=true`
+  - `COOKIE_SAMESITE=none` & `COOKIE_SECURE=true` *(auto-enabled when `RENDER=true`)*
+  - `ALLOWED_ORIGINS=https://swe-agent-three.vercel.app`
+
+---
+
+## 🔒 Security & Evaluation
+
+- **Token Encryption ([`core/crypto.py`](core/crypto.py)):** GitHub PAT/OAuth tokens are encrypted with Fernet before saving to PostgreSQL; cookies store only an opaque `session_id` signed via `itsdangerous` (`HttpOnly`, `SameSite`, `Secure`).
+- **Rate Limiting ([`infrastructure/redis.py`](infrastructure/redis.py)):** Enforces per-user limits (`10` runs/day, `2` concurrent runs), returning `HTTP 429` when exceeded.
+- **Tests & Eval:**
+  ```bash
+  make test                         # Run pytest suites in tests/
+  python eval/run_eval.py --dry-run # Run dry-run benchmark evaluation
+  ```
+
+---
