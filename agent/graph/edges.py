@@ -1,10 +1,9 @@
 from agent.graph.state import AgentState
-from agent.runner import _parse_tool_call
 
 
 def route_after_llm(state: AgentState) -> str:
-    last_msg = state["messages"][-1]["content"]
-    if _parse_tool_call(last_msg):
+    last_msg = state["messages"][-1]
+    if last_msg.get("tool_calls"):
         return "tool_node"
     return "decide_node"
 

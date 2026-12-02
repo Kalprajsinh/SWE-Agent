@@ -1,21 +1,44 @@
 import subprocess
-import platform
 from pathlib import Path
-from typing import Optional
 
 WORKSPACE_ROOT = Path(__file__).parent.parent.parent / "workspace"
 
 
-def _normalize_cmd(cmd: str) -> str:
-    if platform.system() != "Windows":
-        return cmd
-    if cmd.strip().startswith("cat "):
-        return "type " + cmd.strip()[4:]
-    return cmd
+def _safe_cwd(repo_dir: str) -> str:
+    root = WORKSPACE_ROOT.resolve()
+    if repo_dir:
+        resolved = (root / repo_dir).resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError(f"Path escape blocked for repo_dir: {repo_dir!r}")
+        return str(resolved)
+    return str(root)
 
 
-def _run_shell(cmd: str, cwd: Optional[str] = None, timeout: int = 600) -> str:
-    cmd = _normalize_cmd(cmd)
+def run_command(cmd: str, repo_dir: str = "", timeout: int = 300, ctx=None) -> str:
+    if ctx and getattr(ctx, "sandbox", None):
+        try:
+            ctx_repo_dir = getattr(ctx, "repo_dir", None)
+            if repo_dir and ctx_repo_dir and ctx_repo_dir.name == repo_dir.strip("/\\"):
+                exec_cmd = cmd
+            elif repo_dir:
+                exec_cmd = f"cd {repo_dir} && {cmd}"
+            else:
+                exec_cmd = cmd
+            code, out = ctx.sandbox.exec(exec_cmd, timeout=timeout)
+            if code != 0:
+                return f"[exit {code}]\n{out}".strip()
+            return out.strip() or "(no output)"
+        except Exception as e:
+            return f"ERROR running in sandbox: {e}"
+
+    try:
+        if not repo_dir and ctx and getattr(ctx, "repo_dir", None) and ctx.repo_dir.exists():
+            cwd = str(ctx.repo_dir.resolve())
+        else:
+            cwd = _safe_cwd(repo_dir)
+    except ValueError as e:
+        return f"ERROR: {e}"
+
     try:
         result = subprocess.run(
             cmd,
@@ -23,20 +46,17 @@ def _run_shell(cmd: str, cwd: Optional[str] = None, timeout: int = 600) -> str:
             cwd=cwd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
         output = result.stdout or ""
         if result.stderr:
-            output += f"\n[stderr]\n{result.stderr or ''}"
+            output += f"\n[stderr]\n{result.stderr}"
         if result.returncode != 0:
-            output = f"[exit code {result.returncode}]\n" + output
+            output = f"[exit {result.returncode}]\n" + output
         return output.strip() or "(no output)"
     except subprocess.TimeoutExpired:
-        return f"Command timed out after {timeout}s"
+        return f"ERROR: command timed out after {timeout}s"
     except Exception as e:
-        return f"Error running command: {e}"
-
-
-def run_command(cmd: str, repo_dir: str = "", timeout: int = 600) -> str:
-    cwd = str(WORKSPACE_ROOT / repo_dir) if repo_dir else str(WORKSPACE_ROOT)
-    return _run_shell(cmd, cwd=cwd, timeout=timeout)
+        return f"ERROR running command: {e}"

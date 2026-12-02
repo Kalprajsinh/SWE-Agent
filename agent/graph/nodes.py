@@ -1,88 +1,110 @@
 import json
-import re
+import inspect
 from langsmith import traceable
+
 from agent import llm as llm_module
 from agent.graph.state import AgentState
 from agent.tools.registry import TOOLS
-
-from agent.runner import _build_system_prompt, _parse_tool_call, _is_hallucinating
+from agent.tools.schemas import TOOL_SCHEMAS
+from agent.runner import _truncate
 
 MAX_STEPS = 35
-TOOL_CALL_PATTERN = re.compile(r"<TOOL_CALL>\s*(\{.*?\})\s*</TOOL_CALL>", re.DOTALL)
+
+
+def _trim_history(messages: list[dict], keep_last: int = 12) -> list[dict]:
+    if len(messages) <= keep_last + 2:
+        return messages
+    head = [m for m in messages[:2] if m.get("role") in ("system", "user")]
+    tail = messages[-keep_last:]
+    skipped = len(messages) - len(head) - len(tail)
+    summary = {"role": "user", "content": f"[{skipped} earlier messages summarized]"}
+    return head + [summary] + tail
 
 
 @traceable(run_type="llm", name="llm_node")
 def llm_node(state: AgentState) -> dict:
-    messages = state["messages"]
-    response = llm_module.chat(messages)
+    trimmed_messages = _trim_history(state["messages"])
+    msg = llm_module.chat(trimmed_messages, tools=TOOL_SCHEMAS)
+
+    if hasattr(msg, "model_dump"):
+        dumped = msg.model_dump(exclude_none=True)
+    elif isinstance(msg, dict):
+        dumped = msg
+    else:
+        dumped = {
+            "role": "assistant",
+            "content": getattr(msg, "content", ""),
+            "tool_calls": getattr(msg, "tool_calls", None),
+        }
+
     return {
-        "messages": [{"role": "assistant", "content": response}],
+        "messages": [dumped],
         "steps": state["steps"] + 1,
     }
 
 
 @traceable(run_type="tool", name="tool_node")
 def tool_node(state: AgentState) -> dict:
-    last_msg = state["messages"][-1]["content"]
-    tool_call = _parse_tool_call(last_msg)
+    ctx = state.get("ctx")
+    last = state["messages"][-1]
+    tool_calls = last.get("tool_calls") or []
+    new_messages = []
+    last_tool_name = ""
 
-    if not tool_call:
-        return {
-            "messages": [],
-            "done": True,
-            "final_answer": TOOL_CALL_PATTERN.sub("", last_msg).strip(),
-            "last_tool": "",
-        }
+    for tc in tool_calls:
+        fn_data = tc.get("function", {})
+        name = fn_data.get("name", "")
+        last_tool_name = name
+        args_raw = fn_data.get("arguments", "{}")
 
-    tool_name = tool_call.get("tool", "")
-    args = tool_call.get("args", {})
-
-    if tool_name not in TOOLS:
-        result = f"Unknown tool: '{tool_name}'. Available: {', '.join(TOOLS.keys())}"
-    else:
         try:
-            result = TOOLS[tool_name]["fn"](**args)
-        except TypeError as e:
-            result = f"Tool call error (wrong args?): {e}"
-        except Exception as e:
-            result = f"Tool execution error: {e}"
+            args = json.loads(args_raw) if isinstance(args_raw, str) else args_raw
+        except Exception:
+            args = {}
 
-    tool_result_msg = f"<TOOL_RESULT>\n{result}\n</TOOL_RESULT>"
+        if name not in TOOLS:
+            result = f"ERROR: Unknown tool '{name}'. Available tools: {', '.join(TOOLS.keys())}"
+        else:
+            try:
+                fn_callable = TOOLS[name]["fn"]
+                sig = inspect.signature(fn_callable)
+                if "ctx" in sig.parameters and "ctx" not in args:
+                    args["ctx"] = ctx
+                result = fn_callable(**args)
+            except TypeError as e:
+                result = f"ERROR: Wrong arguments for '{name}': {e}"
+            except Exception as e:
+                result = f"ERROR: Tool execution failed: {e}"
+
+        new_messages.append({
+            "role": "tool",
+            "tool_call_id": tc.get("id", ""),
+            "content": _truncate(str(result)),
+        })
+
     return {
-        "messages": [{"role": "user", "content": tool_result_msg}],
-        "last_tool": tool_name,
+        "messages": new_messages,
+        "last_tool": last_tool_name,
     }
 
 
 def decide_node(state: AgentState) -> dict:
-    last_msg = state["messages"][-1]["content"]
     steps = state["steps"]
 
     if steps >= MAX_STEPS:
         return {
             "done": True,
-            "final_answer": "Max steps reached. The agent did not produce a final answer.",
+            "final_answer": f"Max steps ({MAX_STEPS}) reached without a final answer.",
             "messages": [],
         }
 
-    tool_call = _parse_tool_call(last_msg)
-
-    if tool_call:
+    last = state["messages"][-1]
+    if last.get("tool_calls"):
         return {"done": False, "messages": []}
 
-    if _is_hallucinating(last_msg) and steps < MAX_STEPS - 2:
-        reminder = {
-            "role": "user",
-            "content": (
-                "REMINDER: You must output a <TOOL_CALL> block to execute tools. "
-                "Do not invent results. Please call a tool or provide your final answer."
-            ),
-        }
-        return {"done": False, "messages": [reminder]}
-
-    final = TOOL_CALL_PATTERN.sub("", last_msg).strip()
+    content = last.get("content") or ""
     return {
         "done": True,
-        "final_answer": final,
+        "final_answer": content.strip(),
         "messages": [],
     }

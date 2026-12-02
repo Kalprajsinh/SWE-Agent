@@ -1,14 +1,3 @@
-"""
-runner.py — LangGraph agent orchestration and SSE streaming.
-
-v2 changes:
-- Integrated Docker sandbox: spins up per-run Linux container when Docker is available.
-- Context manager pattern ensures container is cleaned up even on exceptions.
-- Native function calling support: tool calls are yielded directly from assistant message tool_calls.
-- Context is bounded using _truncate() and _trim_history().
-- recursion_limit=100 configured for LangGraph stream.
-"""
-
 import json
 import os
 from typing import AsyncGenerator
@@ -20,14 +9,12 @@ from langsmith import traceable
 
 
 def _truncate(s: str, head: int = 3000, tail: int = 2000) -> str:
-    """Keep the head and tail of a long string; omit the middle."""
     if len(s) <= head + tail:
         return s
     return s[:head] + f"\n... [{len(s) - head - tail} chars omitted] ...\n" + s[-tail:]
 
 
 def _build_system_prompt(repo: str = "") -> str:
-    """Build the system prompt for native function-calling SWE agent."""
     repo_context = ""
     if repo:
         repo_dir = repo.replace("/", "_")
@@ -61,7 +48,6 @@ async def graph_stream_run(
     repo: str = "",
     session_id: str = "default_session",
 ) -> AsyncGenerator[dict, None]:
-    """Run the agent graph in an isolated sandbox and yield SSE events to the client."""
     from agent.graph.graph import agent_graph
     from infrastructure.redis import get_chat_history, save_chat_history, set_run_status
     from agent.core.context import create_run_context
@@ -70,13 +56,11 @@ async def graph_stream_run(
     set_run_status(session_id, "RUNNING")
     os.environ["CURRENT_SESSION_ID"] = session_id
 
-    # Load or initialise chat history
     history = get_chat_history(session_id)
     if not history:
         history = [{"role": "system", "content": _build_system_prompt(repo)}]
     history.append({"role": "user", "content": user_message})
 
-    # Build RunContext for safe path containment
     if repo and "/" in repo:
         owner, repo_name = repo.split("/", 1)
         from agent.tools.git import clone_repo, WORKSPACE_ROOT
@@ -86,7 +70,6 @@ async def graph_stream_run(
 
     ctx = create_run_context(github_pat=os.getenv("GITHUB_PAT", ""), run_id=session_id, repo=repo)
 
-    # Launch Docker sandbox if daemon is available and enabled
     use_docker = is_docker_available() and os.getenv("DISABLE_DOCKER_SANDBOX", "false").lower() != "true"
     sandbox_ctx = Sandbox(session_id, str(ctx.repo_dir)) if use_docker else nullcontext()
 

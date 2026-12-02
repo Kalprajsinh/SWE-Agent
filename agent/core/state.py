@@ -4,11 +4,11 @@ from typing import Optional
 
 @dataclass
 class RunState:
-    repository: str          
-    task: str       
-    run_id: str             
+    repository: str
+    task: str
+    run_id: str
     started_at: datetime = field(default_factory=datetime.utcnow)
-    status: str = "running"  
+    status: str = "running"
     steps: int = 0
     pr_url: Optional[str] = None
     error: Optional[str] = None

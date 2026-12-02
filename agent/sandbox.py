@@ -1,22 +1,9 @@
-"""
-agent/sandbox.py — Docker sandbox wrapper for isolated execution.
-
-Provides an isolated Linux container environment per run.
-- Limits: 2GB memory, 2 CPUs, 256 PIDs, drops all capabilities.
-- Mounts host repo directory to /work.
-- Executes commands via sandbox.exec(cmd, timeout).
-- Ensures container is forcefully removed on close or exception.
-"""
-
 import os
 from typing import Optional, Tuple
 import docker
 
 
 class Sandbox:
-    """
-    Manages an isolated Docker container for a single agent run.
-    """
 
     def __init__(self, run_id: str, host_dir: str, image: Optional[str] = None):
         self.run_id = run_id
@@ -26,10 +13,8 @@ class Sandbox:
         self.client = docker.from_env()
         self.c = None
 
-        # Ensure directory exists on host before mounting
         os.makedirs(self.host_dir, exist_ok=True)
 
-        # Clean up existing container with same name if left from previous crashed run
         try:
             old = self.client.containers.get(self.container_name)
             old.remove(force=True)
@@ -52,10 +37,6 @@ class Sandbox:
         )
 
     def exec(self, cmd: str, timeout: int = 300) -> Tuple[int, str]:
-        """
-        Execute command inside the sandbox container.
-        Returns (exit_code, output_str).
-        """
         if not self.c:
             raise RuntimeError("Sandbox container is not running.")
 
@@ -69,7 +50,6 @@ class Sandbox:
         return exit_code, decoded
 
     def close(self):
-        """Force-stop and remove the container."""
         if self.c:
             try:
                 self.c.remove(force=True)
@@ -85,7 +65,6 @@ class Sandbox:
 
 
 def is_docker_available() -> bool:
-    """Check if Docker daemon is accessible."""
     try:
         client = docker.from_env()
         client.ping()
@@ -95,7 +74,6 @@ def is_docker_available() -> bool:
 
 
 def cleanup_stale_containers(prefix: str = "swe-run-"):
-    """Remove any orphaned sandbox containers."""
     try:
         client = docker.from_env()
         for c in client.containers.list(all=True):

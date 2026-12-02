@@ -1,4 +1,4 @@
-from typing import TypedDict, Annotated
+from typing import TypedDict, Annotated, Optional
 import operator
 
 
@@ -10,3 +10,4 @@ class AgentState(TypedDict):
     final_answer: str
     done: bool
     last_tool: str
+    ctx: Optional[object]
