@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { signIn, signOut, useSession } from "next-auth/react";
 import { api, API_BASE, ChatSession, Repo, User } from "../lib/api";
 import { GithubIcon } from "../components/GithubIcon";
 import {
@@ -22,6 +23,9 @@ import {
     Star,
     CheckCircle2,
     Terminal,
+    ArrowRight,
+    ArrowDown,
+    KeyRound,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -72,6 +76,27 @@ const SUGGESTIONS = [
     },
 ];
 
+const PAT_GUIDE_STEPS = [
+    {
+        step: 1,
+        title: "Click Developer settings",
+        desc: "GitHub → Settings → scroll to Developer settings at the bottom.",
+        img: "/click_on_developer_settings.png",
+    },
+    {
+        step: 2,
+        title: "Open Fine-grained tokens",
+        desc: "Expand Personal access tokens → select Fine-grained tokens.",
+        img: "/click_on_Personal_fine_grained_tocken.png",
+    },
+    {
+        step: 3,
+        title: "Enable Read & write permissions",
+        desc: "Set Contents & Pull requests to Read and write, then Generate token.",
+        img: "/give_two_permision_Contents_Pull_requests_read-write.png",
+    },
+];
+
 function timeAgo(ts: number) {
     const diff = Math.floor((Date.now() - ts) / 1000);
     if (diff < 60) return "just now";
@@ -87,11 +112,14 @@ function nextMsgId(prefix: string): string {
 }
 
 export default function ChatbotPage() {
+    const { data: nextAuthSession } = useSession();
     const [user, setUser] = useState<User | null>(null);
     const [authLoading, setAuthLoading] = useState(true);
     const [pat, setPat] = useState("");
     const [loginError, setLoginError] = useState<string | null>(null);
     const [loginLoading, setLoginLoading] = useState(false);
+    const [zoomImg, setZoomImg] = useState<{ src: string; title: string } | null>(null);
+    const bridgedTokenRef = useRef<string | null>(null);
 
     const [repos, setRepos] = useState<Repo[]>([]);
     const [reposLoading, setReposLoading] = useState(false);
@@ -133,6 +161,29 @@ export default function ChatbotPage() {
         checkAuth();
         checkHealth();
     }, []);
+
+    useEffect(() => {
+        const token = (nextAuthSession as any)?.accessToken as string | undefined;
+        if (!authLoading && !user && token && bridgedTokenRef.current !== token) {
+            bridgedTokenRef.current = token;
+            setLoginLoading(true);
+            setLoginError(null);
+            api.patLogin(token)
+                .then((res) => {
+                    if (res.ok && res.user) {
+                        setUser(res.user);
+                        loadRepos();
+                    }
+                })
+                .catch((err: any) => {
+                    setLoginError(
+                        err?.message ||
+                            "GitHub login succeeded, but backend verification needs a Fine-grained PAT. Follow the steps on the right."
+                    );
+                })
+                .finally(() => setLoginLoading(false));
+        }
+    }, [nextAuthSession, user, authLoading]);
 
     const checkAuth = async () => {
         setAuthLoading(true);
@@ -223,12 +274,17 @@ export default function ChatbotPage() {
     };
 
     const handleOAuthLogin = () => {
-        window.location.href = `${API_BASE}/auth/login`;
+        signIn("github", { callbackUrl: "/" });
     };
 
     const handleLogout = async () => {
+        bridgedTokenRef.current = null;
         try {
             await api.logout();
+        } catch {
+        }
+        try {
+            await signOut({ redirect: false });
         } catch {
         }
         setUser(null);
@@ -461,64 +517,165 @@ export default function ChatbotPage() {
 
     if (!user) {
         return (
-            <div className="relative min-h-screen h-screen w-screen overflow-hidden bg-[#0a0e1a] text-[#e2e8f0] flex items-center justify-center p-4">
+            <div className="relative min-h-screen w-full overflow-y-auto bg-[#0a0e1a] text-[#e2e8f0] flex items-center justify-center p-4 sm:p-8">
                 <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_80%_50%_at_20%_20%,rgba(108,99,255,0.12)_0%,transparent_60%),radial-gradient(ellipse_60%_40%_at_80%_80%,rgba(167,139,250,0.08)_0%,transparent_60%)]" />
 
-                <div className="relative z-10 w-full max-w-[420px] rounded-3xl border border-white/14 bg-white/[0.04] p-10 sm:p-12 text-center backdrop-blur-xl shadow-2xl shadow-black/60 shadow-[#6c63ff]/15">
-                    <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] text-3xl shadow-lg shadow-[#6c63ff]/40">
-                        🤖
-                    </div>
+                <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+                    <div className="lg:col-span-5 flex justify-center lg:justify-start">
+                        <div className="w-full max-w-[420px] rounded-3xl border border-white/14 bg-white/[0.04] p-8 sm:p-10 text-center backdrop-blur-xl shadow-2xl shadow-black/60 shadow-[#6c63ff]/15">
+                            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] text-3xl shadow-lg shadow-[#6c63ff]/40">
+                                🤖
+                            </div>
 
-                    <h1 className="text-2xl font-bold tracking-tight text-white mb-2">Coverage Agent</h1>
-                    <p className="text-sm text-[#94a3b8] leading-relaxed mb-8">
-                        AI-powered assistant that analyses your repositories and writes tests to improve coverage — automatically.
-                    </p>
+                            <h1 className="text-2xl font-bold tracking-tight text-white mb-2">Coverage Agent</h1>
+                            <p className="text-sm text-[#94a3b8] leading-relaxed mb-7">
+                                AI-powered assistant that analyses your repositories, builds features, and opens PRs — automatically.
+                            </p>
 
-                    <button
-                        type="button"
-                        onClick={handleOAuthLogin}
-                        className="w-full flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#6c63ff]/35 transition hover:shadow-xl hover:shadow-[#6c63ff]/50 active:scale-[0.99]"
-                    >
-                        <GithubIcon className="h-4 w-4" />
-                        <span>Continue with GitHub</span>
-                    </button>
+                            <button
+                                type="button"
+                                onClick={handleOAuthLogin}
+                                className="w-full flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#6c63ff]/35 transition hover:shadow-xl hover:shadow-[#6c63ff]/50 active:scale-[0.99]"
+                            >
+                                <GithubIcon className="h-4 w-4" />
+                                <span>Continue with GitHub</span>
+                            </button>
 
-                    <div className="my-6 flex items-center gap-3 text-xs text-[#64748b]">
-                        <div className="h-px flex-1 bg-white/[0.08]" />
-                        <span>or</span>
-                        <div className="h-px flex-1 bg-white/[0.08]" />
-                    </div>
+                            <div className="my-5 flex items-center gap-3 text-xs text-[#64748b]">
+                                <div className="h-px flex-1 bg-white/[0.08]" />
+                                <span>or</span>
+                                <div className="h-px flex-1 bg-white/[0.08]" />
+                            </div>
 
-                    <form onSubmit={handlePatLogin} className="space-y-3">
-                        <input
-                            type="password"
-                            value={pat}
-                            onChange={(e) => setPat(e.target.value)}
-                            placeholder="Paste your GitHub Personal Access Token (PAT)"
-                            className="w-full rounded-xl border border-white/14 bg-[#151d30] px-3.5 py-2.5 font-mono text-xs text-[#e2e8f0] placeholder:text-[#64748b] focus:border-[#6c63ff] focus:outline-none transition"
-                        />
-                        <button
-                            type="submit"
-                            disabled={loginLoading}
-                            className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.07] px-5 py-2.5 text-sm font-semibold text-[#e2e8f0] transition hover:border-[#6c63ff] hover:bg-white/10 disabled:opacity-50"
-                        >
-                            {loginLoading ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 animate-spin text-[#a78bfa]" />
-                                    <span>Verifying...</span>
-                                </>
-                            ) : (
-                                <span>🔑 Login with PAT</span>
+                            <form onSubmit={handlePatLogin} className="space-y-3">
+                                <input
+                                    type="password"
+                                    value={pat}
+                                    onChange={(e) => setPat(e.target.value)}
+                                    placeholder="Paste your GitHub Fine-Grained PAT"
+                                    className="w-full rounded-xl border border-white/14 bg-[#151d30] px-3.5 py-2.5 font-mono text-xs text-[#e2e8f0] placeholder:text-[#64748b] focus:border-[#6c63ff] focus:outline-none transition"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={loginLoading}
+                                    className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.07] px-5 py-2.5 text-sm font-semibold text-[#e2e8f0] transition hover:border-[#6c63ff] hover:bg-white/10 disabled:opacity-50"
+                                >
+                                    {loginLoading ? (
+                                        <>
+                                            <Loader2 className="h-4 w-4 animate-spin text-[#a78bfa]" />
+                                            <span>Verifying...</span>
+                                        </>
+                                    ) : (
+                                        <span>🔑 Login with PAT</span>
+                                    )}
+                                </button>
+                            </form>
+
+                            {loginError && (
+                                <div className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-400 text-left">
+                                    ⚠️ {loginError}
+                                </div>
                             )}
-                        </button>
-                    </form>
-
-                    {loginError && (
-                        <div className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-400 text-left">
-                            ⚠️ {loginError}
                         </div>
-                    )}
+                    </div>
+
+                    <div className="lg:col-span-7 rounded-3xl border border-white/12 bg-[#0f1524]/80 p-5 sm:p-6 backdrop-blur-xl shadow-2xl shadow-black/50">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div className="flex items-center gap-2.5">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6c63ff]/20 border border-[#6c63ff]/35 text-[#a78bfa]">
+                                    <KeyRound className="h-4 w-4" />
+                                </span>
+                                <div>
+                                    <h2 className="text-sm sm:text-base font-bold text-white">
+                                        How to Create a GitHub PAT (3 Steps)
+                                    </h2>
+                                    <p className="text-xs text-[#94a3b8]">
+                                        Required for cloning private repos &amp; creating Pull Requests
+                                    </p>
+                                </div>
+                            </div>
+                            <a
+                                href="https://github.com/settings/personal-access-tokens/new"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#6c63ff]/40 bg-[#6c63ff]/15 px-3 py-1.5 text-xs font-semibold text-[#c4b5fd] hover:bg-[#6c63ff]/25 transition"
+                            >
+                                <span>Open GitHub Token Page</span>
+                                <ExternalLink className="h-3 w-3" />
+                            </a>
+                        </div>
+
+                        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                            {PAT_GUIDE_STEPS.map((item, idx) => (
+                                <div key={item.step} className="flex flex-col md:flex-row items-center flex-1 gap-2.5 min-w-0">
+                                    <div className="w-full rounded-2xl border border-white/10 bg-[#151d30] p-3 flex flex-col gap-2 hover:border-[#6c63ff]/50 transition">
+                                        <div className="flex items-center gap-2">
+                                            <span className="h-5 w-5 rounded-full bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] text-[11px] font-bold text-white flex items-center justify-center flex-shrink-0">
+                                                {item.step}
+                                            </span>
+                                            <span className="text-xs font-semibold text-white truncate">
+                                                {item.title}
+                                            </span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setZoomImg({ src: item.img, title: `Step ${item.step}: ${item.title}` })}
+                                            className="group relative w-full overflow-hidden rounded-lg border border-white/10 bg-black/40 aspect-[4/3]"
+                                            title="Click to enlarge"
+                                        >
+                                            <img
+                                                src={item.img}
+                                                alt={item.title}
+                                                className="h-full w-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+                                            />
+                                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white/85 opacity-0 group-hover:opacity-100 transition">
+                                                Click to zoom
+                                            </span>
+                                        </button>
+                                        <p className="text-[11px] leading-snug text-[#94a3b8]">
+                                            {item.desc}
+                                        </p>
+                                    </div>
+
+                                    {idx < PAT_GUIDE_STEPS.length - 1 && (
+                                        <div className="flex items-center justify-center text-[#a78bfa] flex-shrink-0">
+                                            <ArrowRight className="hidden md:block h-5 w-5" />
+                                            <ArrowDown className="block md:hidden h-5 w-5" />
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
+
+                {zoomImg && (
+                    <div
+                        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                        onClick={() => setZoomImg(null)}
+                    >
+                        <div
+                            className="relative max-w-4xl w-full rounded-2xl border border-white/15 bg-[#0f1524] p-4 shadow-2xl"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-sm font-semibold text-white">{zoomImg.title}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setZoomImg(null)}
+                                    className="rounded-lg p-1.5 text-[#94a3b8] hover:bg-white/10 hover:text-white transition"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                            <img
+                                src={zoomImg.src}
+                                alt={zoomImg.title}
+                                className="w-full max-h-[75vh] object-contain rounded-xl border border-white/10 bg-black"
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
         );
     }

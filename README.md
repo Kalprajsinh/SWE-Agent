@@ -13,7 +13,7 @@
 
 An autonomous, full-stack software engineering agent that connects to your GitHub repositories, indexes codebases using hybrid vector + keyword search (`pgvector` + `tsvector`), makes targeted edits, executes commands in isolated environments, and opens clean Pull Requests with live Server-Sent Events (SSE) streaming.
 
-[Architecture](#-architecture) • [Key Features](#-key-features) • [Project Structure](#-project-structure) • [Local Quick Start](#-local-quick-start) • [Deployment](#-deployment-render--vercel) • [Security & Eval](#-security--evaluation)
+[Demos](#-agent-output-demos) • [Architecture](#-architecture) • [Key Features](#-key-features) • [Project Structure](#-project-structure) • [Local Quick Start](#-local-quick-start) • [Deployment](#-deployment-render--vercel) • [Security & Eval](#-security--evaluation)
 
 </div>
 
@@ -22,6 +22,33 @@ An autonomous, full-stack software engineering agent that connects to your GitHu
 ## 🌐 Live Deployment
 
 - **Web UI (Next.js on Vercel):** https://swe-agent-three.vercel.app/
+
+---
+
+## 🎬 Agent Output Demos
+
+<table>
+  <tr>
+    <th width="50%">Run 1 — <code>kalprajrana/Weather-Web_app</code> (°C / °F Toggle + PR #2)</th>
+    <th width="50%">Run 2 — <code>Kalprajsinh/Weather-Web</code> (Geolocation Button + PR #1)</th>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="SWE-Agent%20working%20(1).html">
+        <img src="docs/demo-1.gif" alt="SWE-Agent Working Demo 1 — Weather °C/°F Toggle & PR #2" width="100%" />
+      </a>
+      <br/>
+      <sub>Task: Add °C/°F unit toggle → <code>edit_file</code> → <code>git_diff</code> → <code>npm run build</code> → <a href="SWE-Agent%20working%20(1).html">View full HTML snapshot</a></sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="SWE-Agent%20working%20(2).html">
+        <img src="docs/demo-2.gif" alt="SWE-Agent Working Demo 2 — Geolocation Weather Button & PR #1" width="100%" />
+      </a>
+      <br/>
+      <sub>Task: Add "Use my location" button → <code>edit_file</code> → <code>git_diff</code> → <a href="SWE-Agent%20working%20(2).html">View full HTML snapshot</a></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
