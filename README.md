@@ -34,18 +34,18 @@ An autonomous, full-stack software engineering agent that connects to your GitHu
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="SWE-Agent%20working%20(1).html">
+      <a href="SWE-Agent%20working%20(1).pdf">
         <img src="docs/demo-1.gif" alt="SWE-Agent Working Demo 1 — Weather °C/°F Toggle & PR #2" width="100%" />
       </a>
       <br/>
-      <sub>Task: Add °C/°F unit toggle → <code>edit_file</code> → <code>git_diff</code> → <code>npm run build</code> → <a href="SWE-Agent%20working%20(1).html">View full HTML snapshot</a></sub>
+      <sub>Task: Add °C/°F unit toggle → <code>edit_file</code> → <code>git_diff</code> → <code>npm run build</code> → <a href="SWE-Agent%20working%20(1).pdf">View full HTML snapshot</a></sub>
     </td>
     <td width="50%" valign="top">
-      <a href="SWE-Agent%20working%20(2).html">
+      <a href="SWE-Agent%20working%20(2).pdf">
         <img src="docs/demo-2.gif" alt="SWE-Agent Working Demo 2 — Geolocation Weather Button & PR #1" width="100%" />
       </a>
       <br/>
-      <sub>Task: Add "Use my location" button → <code>edit_file</code> → <code>git_diff</code> → <a href="SWE-Agent%20working%20(2).html">View full HTML snapshot</a></sub>
+      <sub>Task: Add "Use my location" button → <code>edit_file</code> → <code>git_diff</code> → <a href="SWE-Agent%20working%20(2).pdf">View full HTML snapshot</a></sub>
     </td>
   </tr>
 </table>
