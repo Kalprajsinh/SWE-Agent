@@ -39,6 +39,9 @@ def run_command(cmd: str, repo_dir: str = "", timeout: int = 300, ctx=None) -> s
     except ValueError as e:
         return f"ERROR: {e}"
 
+    if not Path(cwd).exists():
+        return f"ERROR: directory does not exist: {repo_dir or cwd!r}. Call clone_repo first."
+
     try:
         result = subprocess.run(
             cmd,

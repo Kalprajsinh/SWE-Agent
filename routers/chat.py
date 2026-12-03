@@ -1,25 +1,41 @@
 import json
 import uuid
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException, Depends
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent import runner
+from core.crypto import decrypt
+from db.models import User
+from db.session import get_db
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-async def _sse_generator(user_message: str, repo: str, session_id: str, is_new: bool):
+async def _sse_generator(
+    user_message: str,
+    repo: str,
+    session_id: str,
+    is_new: bool,
+    github_pat: str = "",
+):
     if is_new:
         yield f"data: {json.dumps({'type': 'session_created', 'data': session_id})}\n\n"
 
-    async for event in runner.graph_stream_run(user_message, repo=repo, session_id=session_id):
+    async for event in runner.graph_stream_run(
+        user_message,
+        repo=repo,
+        session_id=session_id,
+        github_pat=github_pat,
+    ):
         yield f"data: {json.dumps(event)}\n\n"
 
     yield "data: [DONE]\n\n"
 
 
 @router.post("")
-async def chat(request: Request):
+async def chat(request: Request, db: AsyncSession = Depends(get_db)):
     session = request.state.session
     user = session.get("user")
     if not user:
@@ -33,6 +49,14 @@ async def chat(request: Request):
     repo = body.get("repo", "")
     incoming_sid = body.get("session_id", "").strip()
 
+    user_pat = ""
+    user_login = user.get("login", "")
+    if user_login:
+        res = await db.execute(select(User).where(User.github_login == user_login))
+        db_user = res.scalar_one_or_none()
+        if db_user and db_user.encrypted_token:
+            user_pat = decrypt(db_user.encrypted_token)
+
     from infrastructure.redis import create_user_session
 
     is_new = False
@@ -45,7 +69,7 @@ async def chat(request: Request):
         session_id = incoming_sid
 
     return StreamingResponse(
-        _sse_generator(user_message, repo, session_id, is_new),
+        _sse_generator(user_message, repo, session_id, is_new, github_pat=user_pat),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

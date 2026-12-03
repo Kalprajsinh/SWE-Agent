@@ -53,8 +53,9 @@ def create_pr(
     commit_message: str,
     pr_title: str,
     pr_body: str = "",
+    ctx=None,
 ) -> str:
-    pat = os.getenv("GITHUB_PAT", GITHUB_PAT)
+    pat = (getattr(ctx, "github_pat", "") if ctx else "") or os.getenv("GITHUB_PAT", GITHUB_PAT)
     if not pat:
         return "ERROR: GITHUB_PAT is not set."
 

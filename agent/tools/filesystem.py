@@ -9,14 +9,25 @@ IGNORED = {
 }
 
 
-def _safe(path: str) -> Path:
+def _safe(path: str, ctx=None, for_write: bool = False) -> Path:
     root = WORKSPACE_ROOT.resolve()
     resolved = (root / path).resolve()
     if not resolved.is_relative_to(root):
         raise ValueError(f"Path escape blocked: {path!r}")
 
+    clean_path = path.lstrip("/\\")
+    ctx_repo = getattr(ctx, "repo_dir", None) if ctx else None
+    if ctx_repo:
+        ctx_repo_resolved = ctx_repo.resolve()
+        if ctx_repo_resolved.is_relative_to(root) and ctx_repo_resolved != root:
+            candidate = (ctx_repo_resolved / clean_path).resolve()
+            if candidate.is_relative_to(root):
+                if for_write and not resolved.exists() and not clean_path.startswith(ctx_repo.name + "/"):
+                    return candidate
+                if candidate.exists():
+                    return candidate
+
     if not resolved.exists() and path:
-        clean_path = path.lstrip("/\\")
         for folder in root.iterdir():
             if folder.is_dir() and folder.name not in IGNORED:
                 candidate = (folder / clean_path).resolve()
@@ -26,22 +37,32 @@ def _safe(path: str) -> Path:
     return resolved
 
 
-def list_files(directory: str = "") -> str:
-    base = _safe(directory) if directory else WORKSPACE_ROOT
+def list_files(directory: str = "", ctx=None) -> str:
+    ctx_repo = getattr(ctx, "repo_dir", None) if ctx else None
+    if not directory and ctx_repo and ctx_repo != WORKSPACE_ROOT:
+        if not (ctx_repo / ".git").exists() and (not ctx_repo.exists() or not any(ctx_repo.iterdir())):
+            return (
+                f"(repository '{ctx_repo.name}' is not cloned yet — "
+                f"call clone_repo first before listing or reading files)"
+            )
+        base = ctx_repo.resolve()
+    else:
+        base = _safe(directory, ctx=ctx) if directory else WORKSPACE_ROOT
+
     if not base.exists():
-        return f"ERROR: directory does not exist: {directory!r}"
+        return f"ERROR: directory does not exist: {directory!r}. Call clone_repo first if the repo is not cloned."
     lines = []
     for p in sorted(base.rglob("*")):
         if any(part in IGNORED or part.startswith(".") for part in p.parts):
             continue
         rel = p.relative_to(WORKSPACE_ROOT)
         lines.append(("📁 " if p.is_dir() else "📄 ") + str(rel))
-    return "\n".join(lines) if lines else "(empty directory)"
+    return "\n".join(lines) if lines else "(empty directory — call clone_repo if repository has not been cloned yet)"
 
 
-def read_file(file_path: str, start_line: int = 1, end_line: int = 400) -> str:
+def read_file(file_path: str, start_line: int = 1, end_line: int = 400, ctx=None) -> str:
     try:
-        p = _safe(file_path)
+        p = _safe(file_path, ctx=ctx)
     except ValueError as e:
         return f"ERROR: {e}"
     if not p.exists():
@@ -61,9 +82,9 @@ def read_file(file_path: str, start_line: int = 1, end_line: int = 400) -> str:
     return body + note
 
 
-def edit_file(file_path: str, old_str: str, new_str: str) -> str:
+def edit_file(file_path: str, old_str: str, new_str: str, ctx=None) -> str:
     try:
-        p = _safe(file_path)
+        p = _safe(file_path, ctx=ctx)
     except ValueError as e:
         return f"ERROR: {e}"
     if not p.exists():
@@ -91,9 +112,9 @@ def edit_file(file_path: str, old_str: str, new_str: str) -> str:
     return f"OK: edited {file_path!r}"
 
 
-def write_file(file_path: str, content: str) -> str:
+def write_file(file_path: str, content: str, ctx=None) -> str:
     try:
-        p = _safe(file_path)
+        p = _safe(file_path, ctx=ctx, for_write=True)
     except ValueError as e:
         return f"ERROR: {e}"
     if p.exists():

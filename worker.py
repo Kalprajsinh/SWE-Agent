@@ -9,7 +9,7 @@ from typing import Optional
 
 from sqlalchemy import select, update
 from db.session import AsyncSessionLocal
-from db.models import Run, RunEvent
+from db.models import Run, RunEvent, User
 from core.events import emit_event
 from infrastructure.redis import (
     is_run_cancelled,
@@ -62,21 +62,23 @@ async def run_agent_job(ctx_or_run_id, run_id_arg: Optional[str] = None):
         await _mark_cancelled(run_id)
         return
 
+    run_ctx = create_run_context(github_pat=user_pat, run_id=run_id, repo=repo)
+
     if repo and "/" in repo:
         owner, repo_name = repo.split("/", 1)
-        from agent.tools.git import clone_repo, WORKSPACE_ROOT
-        target = WORKSPACE_ROOT / f"{owner}_{repo_name}"
-        if not target.exists():
-            logger.info(f"[Worker] Pre-cloning repository {repo} into {target}")
-            clone_repo(owner, repo_name)
+        from agent.tools.git import clone_repo
+        if not (run_ctx.repo_dir / ".git").exists():
+            logger.info(f"[Worker] Pre-cloning repository {repo} into {run_ctx.repo_dir}")
+            clone_res = clone_repo(owner, repo_name, ctx=run_ctx)
+            logger.info(f"[Worker] Pre-clone result: {clone_res[:200]}")
 
-    run_ctx = create_run_context(github_pat=user_pat, run_id=run_id, repo=repo)
+    is_cloned = bool(repo and (run_ctx.repo_dir / ".git").exists())
 
     use_docker = is_docker_available() and os.getenv("DISABLE_DOCKER_SANDBOX", "false").lower() != "true"
     sandbox_ctx = Sandbox(run_id, str(run_ctx.repo_dir)) if use_docker else nullcontext()
 
     history = [
-        {"role": "system", "content": _build_system_prompt(repo)},
+        {"role": "system", "content": _build_system_prompt(repo, is_cloned=is_cloned)},
         {"role": "user", "content": task_prompt},
     ]
 

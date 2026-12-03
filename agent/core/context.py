@@ -27,13 +27,14 @@ def create_run_context(github_pat: str, run_id: str = "", repo: str = "") -> Run
         run_id = uuid.uuid4().hex[:8]
 
     workspace_root = WORKSPACE_ROOT
+    workspace_root.mkdir(parents=True, exist_ok=True)
     if repo:
         repo_name = repo.replace("/", "_")
         repo_dir = workspace_root / repo_name
     else:
         repo_dir = workspace_root / "runs" / run_id / "repo"
+        repo_dir.mkdir(parents=True, exist_ok=True)
 
-    repo_dir.mkdir(parents=True, exist_ok=True)
     return RunContext(
         run_id=run_id,
         workspace_root=workspace_root,
