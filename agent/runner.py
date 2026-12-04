@@ -52,7 +52,8 @@ def _build_system_prompt(repo: str = "", is_cloned: bool | None = None) -> str:
 2. ACT — Implement the solution directly using `edit_file` (or `write_file`). Make the smallest change that satisfies the task. Do not touch unrelated code.
 3. VERIFY — Run project tests or linters with `run_command` if available.
 4. REVIEW — Call `git_diff` to review your uncommitted changes.
-5. REPORT — Summarise your changes using the real `git_diff` output. Open a PR with `create_pr` if requested, or present your final answer.
+5. ISSUES (only if solving/checking GitHub issues) — Call `list_issues` or `get_issue` to read the full issue description and comments before editing.
+6. REPORT — Summarise your changes using the real `git_diff` output. Open a PR with `create_pr` (pass `issue_number` if solving an issue) if requested, or present your final answer.
 
 ## Critical Rules & Loop Prevention
 - ANTI-LOOP RULE: Do NOT re-read files you have already inspected. Once you have read a file, proceed immediately to `edit_file`.
@@ -71,10 +72,17 @@ async def graph_stream_run(
     github_pat: str = "",
 ) -> AsyncGenerator[dict, None]:
     from agent.graph.graph import agent_graph
-    from infrastructure.redis import get_chat_history, save_chat_history, set_run_status
+    from infrastructure.redis import (
+        get_chat_history,
+        save_chat_history,
+        set_run_status,
+        is_run_cancelled,
+        clear_run_cancelled,
+    )
     from agent.core.context import create_run_context
     from agent.sandbox import Sandbox, is_docker_available
 
+    await clear_run_cancelled(session_id)
     set_run_status(session_id, "RUNNING")
     os.environ["CURRENT_SESSION_ID"] = session_id
 
@@ -122,6 +130,13 @@ async def graph_stream_run(
             stream_mode="updates",
             config={"recursion_limit": 100},
         ):
+            if await is_run_cancelled(session_id):
+                save_chat_history(session_id, history)
+                set_run_status(session_id, "CANCELLED")
+                yield {"type": "error", "data": "⏹️ Agent stopped by user."}
+                yield {"type": "done", "data": ""}
+                return
+
             for node_name, update in event.items():
                 msgs = update.get("messages", [])
                 for msg in msgs:

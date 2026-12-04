@@ -1,7 +1,7 @@
 from agent.tools.filesystem import list_files, read_file, write_file, edit_file
 from agent.tools.git import clone_repo, git_diff
 from agent.tools.shell import run_command
-from agent.tools.github import create_pr
+from agent.tools.github import create_pr, list_issues, get_issue
 from agent.tools.code_search import (
     get_repository_map, get_symbol, find_references,
     search_codebase, index_codebase,
@@ -119,6 +119,25 @@ TOOLS = {
             "repo_dir": "Relative path within workspace (e.g. 'owner_repo')",
         },
     },
+    "list_issues": {
+        "fn": list_issues,
+        "description": "List GitHub issues for a repository (open, closed, or all).",
+        "parameters": {
+            "owner": "GitHub owner/org",
+            "repo": "Repository name",
+            "state": "Issue state: 'open', 'closed', or 'all' (optional, default 'open')",
+            "limit": "Maximum issues to return (optional, default 20)",
+        },
+    },
+    "get_issue": {
+        "fn": get_issue,
+        "description": "Fetch full details and comments for a specific GitHub issue number.",
+        "parameters": {
+            "owner": "GitHub owner/org",
+            "repo": "Repository name",
+            "issue_number": "GitHub issue number (integer)",
+        },
+    },
     "create_pr": {
         "fn": create_pr,
         "description": "Commit all changes, push a new branch, and open a Pull Request on GitHub.",
@@ -129,6 +148,7 @@ TOOLS = {
             "commit_message": "Git commit message",
             "pr_title": "Pull Request title",
             "pr_body": "Pull Request description (optional)",
+            "issue_number": "Optional GitHub issue number solved by this PR (adds 'Closes #N')",
         },
     },
 }

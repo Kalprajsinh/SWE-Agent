@@ -348,6 +348,17 @@ async def set_run_cancelled(run_id: str):
     _fallback[key] = "1"
 
 
+async def clear_run_cancelled(run_id: str):
+    key = f"cancel:{run_id}"
+    client = await _get_async_client()
+    if client:
+        try:
+            await client.delete(key)
+        except Exception:
+            pass
+    _fallback.pop(key, None)
+
+
 async def is_run_cancelled(run_id: str) -> bool:
     key = f"cancel:{run_id}"
     client = await _get_async_client()

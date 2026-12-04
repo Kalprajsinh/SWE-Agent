@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
-import { api, API_BASE, ChatSession, Repo, User } from "../lib/api";
+import { api, API_BASE, ChatSession, Repo, RepoIssue, User } from "../lib/api";
 import { GithubIcon } from "../components/GithubIcon";
 import {
     RotateCw,
@@ -26,6 +26,7 @@ import {
     ArrowRight,
     ArrowDown,
     KeyRound,
+    Square,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -73,6 +74,11 @@ const SUGGESTIONS = [
         icon: "📁",
         label: "Explore repository",
         prompt: "List all files in the repository and summarize their structure.",
+    },
+    {
+        icon: "🐛",
+        label: "Solve open issue",
+        prompt: "List open GitHub issues using list_issues, pick the highest-priority open issue, inspect it with get_issue, implement the fix, verify it, and create a PR.",
     },
 ];
 
@@ -125,7 +131,10 @@ export default function ChatbotPage() {
     const [reposLoading, setReposLoading] = useState(false);
     const [repoSearch, setRepoSearch] = useState("");
     const [selectedRepo, setSelectedRepo] = useState<Repo | null>(null);
-    const [activeTab, setActiveTab] = useState<"repos" | "chats">("repos");
+    const [activeTab, setActiveTab] = useState<"repos" | "issues" | "chats">("repos");
+
+    const [issues, setIssues] = useState<RepoIssue[]>([]);
+    const [issuesLoading, setIssuesLoading] = useState(false);
 
     const [sessions, setSessions] = useState<ChatSession[]>([]);
     const [sessionsLoading, setSessionsLoading] = useState(false);
@@ -146,6 +155,8 @@ export default function ChatbotPage() {
 
     const chatAreaRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const abortControllerRef = useRef<AbortController | null>(null);
+    const activeRunSessionRef = useRef<string | null>(null);
 
     const scrollToBottom = () => {
         if (chatAreaRef.current) {
@@ -231,6 +242,23 @@ export default function ChatbotPage() {
         }
     };
 
+    const loadIssues = async (repoObj: Repo | null = selectedRepo) => {
+        if (!repoObj || !repoObj.full_name.includes("/")) {
+            setIssues([]);
+            return;
+        }
+        const [owner, name] = repoObj.full_name.split("/", 2);
+        setIssuesLoading(true);
+        try {
+            const data = await api.getRepoIssues(owner, name, "open");
+            setIssues(data);
+        } catch {
+            setIssues([]);
+        } finally {
+            setIssuesLoading(false);
+        }
+    };
+
     const loadSessions = async () => {
         setSessionsLoading(true);
         try {
@@ -243,11 +271,19 @@ export default function ChatbotPage() {
         }
     };
 
-    const handleTabSwitch = (tab: "repos" | "chats") => {
+    const handleTabSwitch = (tab: "repos" | "issues" | "chats") => {
         setActiveTab(tab);
         if (tab === "chats") {
             loadSessions();
+        } else if (tab === "issues") {
+            loadIssues();
         }
+    };
+
+    const handleSolveIssue = (issue: RepoIssue) => {
+        if (!selectedRepo) return;
+        const prompt = `Solve GitHub issue #${issue.number} ("${issue.title}") in ${selectedRepo.full_name}. First call get_issue to read the full issue description and comments, then clone/inspect the repo, implement the fix, verify with tests/diff, and create a PR passing issue_number=${issue.number}.`;
+        sendMessage(prompt);
     };
 
     const handlePatLogin = async (e: React.FormEvent) => {
@@ -349,6 +385,26 @@ export default function ChatbotPage() {
         }
     };
 
+    const stopAgent = () => {
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+            abortControllerRef.current = null;
+        }
+        const sid = activeRunSessionRef.current || currentSessionId;
+        if (sid) {
+            api.stopChatSession(sid).catch(() => {});
+        }
+        setStreaming(false);
+        setMessages((prev) => [
+            ...prev,
+            {
+                id: nextMsgId("err"),
+                role: "error",
+                content: "⏹️ Agent stopped by user.",
+            },
+        ]);
+    };
+
     const sendMessage = async (overridePrompt?: string) => {
         const text = (overridePrompt ?? input).trim();
         if (!text || streaming) return;
@@ -360,6 +416,9 @@ export default function ChatbotPage() {
             textareaRef.current.style.height = "auto";
         }
 
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        activeRunSessionRef.current = currentSessionId;
         setStreaming(true);
 
         let activeAssistantId = nextMsgId("asst");
@@ -370,6 +429,7 @@ export default function ChatbotPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
+                signal: controller.signal,
                 body: JSON.stringify({
                     message: text,
                     repo: selectedRepo?.full_name || "",
@@ -417,6 +477,7 @@ export default function ChatbotPage() {
                     }
 
                     if (ev.type === "session_created") {
+                        activeRunSessionRef.current = ev.data;
                         setCurrentSessionId(ev.data);
                         loadSessions();
                     } else if (ev.type === "token") {
@@ -482,15 +543,18 @@ export default function ChatbotPage() {
                 }
             }
         } catch (err: any) {
-            setMessages((prev) => [
-                ...prev,
-                {
-                    id: nextMsgId("err"),
-                    role: "error",
-                    content: `Connection error: ${err?.message || err}`,
-                },
-            ]);
+            if (err?.name !== "AbortError") {
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        id: nextMsgId("err"),
+                        role: "error",
+                        content: `Connection error: ${err?.message || err}`,
+                    },
+                ]);
+            }
         } finally {
+            abortControllerRef.current = null;
             setStreaming(false);
             checkHealth();
         }
@@ -731,6 +795,16 @@ export default function ChatbotPage() {
                     </button>
                     <button
                         type="button"
+                        onClick={() => handleTabSwitch("issues")}
+                        className={`flex-1 py-2.5 text-xs font-semibold tracking-wider transition border-b-2 ${activeTab === "issues"
+                                ? "text-[#a78bfa] border-[#a78bfa]"
+                                : "text-[#64748b] border-transparent hover:text-[#94a3b8]"
+                            }`}
+                    >
+                        🐛 Issues
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => handleTabSwitch("chats")}
                         className={`flex-1 py-2.5 text-xs font-semibold tracking-wider transition border-b-2 ${activeTab === "chats"
                                 ? "text-[#a78bfa] border-[#a78bfa]"
@@ -782,7 +856,10 @@ export default function ChatbotPage() {
                                     return (
                                         <div
                                             key={repo.id}
-                                            onClick={() => setSelectedRepo(repo)}
+                                            onClick={() => {
+                                                setSelectedRepo(repo);
+                                                loadIssues(repo);
+                                            }}
                                             className={`p-2.5 rounded-lg cursor-pointer transition border ${isSelected
                                                     ? "bg-[#6c63ff]/15 border-[#6c63ff]/30 text-white"
                                                     : "border-transparent hover:bg-white/[0.07] text-[#e2e8f0]"
@@ -803,6 +880,82 @@ export default function ChatbotPage() {
                                         </div>
                                     );
                                 })
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === "issues" && (
+                    <div className="flex-1 flex flex-col overflow-hidden">
+                        <div className="px-3.5 pt-3 pb-2 flex items-center justify-between text-[11px] font-semibold text-[#64748b] uppercase tracking-wider">
+                            <span>Open Issues</span>
+                            <button
+                                onClick={() => loadIssues()}
+                                title="Refresh issues"
+                                className="text-[#64748b] hover:text-[#a78bfa] transition"
+                            >
+                                <RotateCw className={`h-3.5 w-3.5 ${issuesLoading ? "animate-spin" : ""}`} />
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-2 space-y-2 pb-3">
+                            {!selectedRepo ? (
+                                <div className="py-8 px-3 text-center text-xs text-[#64748b]">
+                                    Select a repository in the Repos tab to view its open GitHub issues.
+                                </div>
+                            ) : issuesLoading && issues.length === 0 ? (
+                                <div className="py-8 text-center text-xs text-[#64748b]">
+                                    <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2 text-[#a78bfa]" />
+                                    Loading issues...
+                                </div>
+                            ) : issues.length === 0 ? (
+                                <div className="py-8 px-3 text-center text-xs text-[#64748b]">
+                                    No open issues found in {selectedRepo.name}.
+                                </div>
+                            ) : (
+                                issues.map((issue) => (
+                                    <div
+                                        key={issue.number}
+                                        className="rounded-lg border border-white/10 bg-[#151d30] p-2.5 flex flex-col gap-2"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <span className="text-xs font-semibold text-white leading-snug">
+                                                <span className="text-[#a78bfa] font-mono mr-1">#{issue.number}</span>
+                                                {issue.title}
+                                            </span>
+                                            <a
+                                                href={issue.html_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title="Open on GitHub"
+                                                className="text-[#64748b] hover:text-white flex-shrink-0"
+                                            >
+                                                <ExternalLink className="h-3 w-3" />
+                                            </a>
+                                        </div>
+                                        {issue.labels.length > 0 && (
+                                            <div className="flex flex-wrap gap-1">
+                                                {issue.labels.map((lb) => (
+                                                    <span
+                                                        key={lb}
+                                                        className="rounded px-1.5 py-0.5 text-[10px] bg-[#6c63ff]/20 text-[#c4b5fd] border border-[#6c63ff]/30"
+                                                    >
+                                                        {lb}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                        <button
+                                            type="button"
+                                            disabled={streaming}
+                                            onClick={() => handleSolveIssue(issue)}
+                                            className="w-full rounded-md bg-gradient-to-r from-[#6c63ff] to-[#a78bfa] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-40 transition flex items-center justify-center gap-1"
+                                        >
+                                            <span>Solve Issue #{issue.number}</span>
+                                            <ArrowRight className="h-3 w-3" />
+                                        </button>
+                                    </div>
+                                ))
                             )}
                         </div>
                     </div>
@@ -1045,12 +1198,20 @@ export default function ChatbotPage() {
                         />
                         <button
                             type="button"
-                            onClick={() => sendMessage()}
-                            disabled={streaming || !input.trim()}
-                            title="Send"
-                            className="h-9 w-9 rounded-lg bg-gradient-to-br from-[#6c63ff] to-[#a78bfa] flex items-center justify-center text-white transition hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed flex-shrink-0"
+                            onClick={streaming ? stopAgent : () => sendMessage()}
+                            disabled={!streaming && !input.trim()}
+                            title={streaming ? "Stop agent" : "Send"}
+                            className={`h-9 w-9 rounded-lg flex items-center justify-center text-white transition hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed flex-shrink-0 ${
+                                streaming
+                                    ? "bg-gradient-to-br from-rose-600 to-red-500 shadow-md shadow-red-500/30 animate-pulse"
+                                    : "bg-gradient-to-br from-[#6c63ff] to-[#a78bfa]"
+                            }`}
                         >
-                            <Send className="h-4 w-4 fill-current ml-0.5" />
+                            {streaming ? (
+                                <Square className="h-3.5 w-3.5 fill-current" />
+                            ) : (
+                                <Send className="h-4 w-4 fill-current ml-0.5" />
+                            )}
                         </button>
                     </div>
                     <div className="mt-2 text-center text-[11px] text-[#64748b]">

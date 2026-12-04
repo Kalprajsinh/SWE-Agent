@@ -85,6 +85,27 @@ def list_repos(token: str, per_page: int = 50) -> list[dict]:
     return repos
 
 
+def list_repo_issues(
+    token: str,
+    owner: str,
+    repo: str,
+    state: str = "open",
+    per_page: int = 30,
+) -> list[dict]:
+    headers = {"Accept": "application/vnd.github.v3+json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    clean_state = state if state in ("open", "closed", "all") else "open"
+    with httpx.Client(timeout=15.0) as client:
+        r = client.get(
+            f"{GITHUB_API}/repos/{owner}/{repo}/issues",
+            params={"state": clean_state, "per_page": per_page},
+            headers=headers,
+        )
+        r.raise_for_status()
+        return [item for item in r.json() if "pull_request" not in item]
+
+
 def validate_pat(pat: str) -> dict | None:
     try:
         return get_user(pat)

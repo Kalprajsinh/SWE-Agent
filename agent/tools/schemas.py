@@ -248,6 +248,62 @@ TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "list_issues",
+            "description": "List GitHub issues for a repository (open, closed, or all).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "owner": {
+                        "type": "string",
+                        "description": "GitHub owner or organization",
+                    },
+                    "repo": {
+                        "type": "string",
+                        "description": "Repository name",
+                    },
+                    "state": {
+                        "type": "string",
+                        "default": "open",
+                        "description": "Issue state: 'open', 'closed', or 'all'",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Maximum number of issues to return",
+                    },
+                },
+                "required": ["owner", "repo"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_issue",
+            "description": "Fetch full description and comments for a specific GitHub issue.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "owner": {
+                        "type": "string",
+                        "description": "GitHub owner or organization",
+                    },
+                    "repo": {
+                        "type": "string",
+                        "description": "Repository name",
+                    },
+                    "issue_number": {
+                        "type": "integer",
+                        "description": "GitHub issue number",
+                    },
+                },
+                "required": ["owner", "repo", "issue_number"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "create_pr",
             "description": "Commit all changes, push a new branch, and open a Pull Request on GitHub.",
             "parameters": {
@@ -277,6 +333,10 @@ TOOL_SCHEMAS = [
                         "type": "string",
                         "default": "",
                         "description": "Pull Request description (optional)",
+                    },
+                    "issue_number": {
+                        "type": "integer",
+                        "description": "Optional GitHub issue number solved by this PR (auto-appends Closes #N)",
                     },
                 },
                 "required": ["owner", "repo", "branch_name", "commit_message", "pr_title"],

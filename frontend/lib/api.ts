@@ -40,6 +40,18 @@ export interface ChatSession {
   created_at?: number;
 }
 
+export interface RepoIssue {
+  number: number;
+  title: string;
+  state: string;
+  body: string;
+  labels: string[];
+  author: string;
+  comments: number;
+  html_url: string;
+  updated_at: string;
+}
+
 export interface Run {
   id: string;
   user_id?: number | null;
@@ -105,6 +117,8 @@ export const api = {
   logout: () => fetchApi<{ ok: boolean }>("/auth/logout", { method: "POST" }),
 
   getRepos: () => fetchApi<Repo[]>("/repos"),
+  getRepoIssues: (owner: string, repo: string, state: string = "open") =>
+    fetchApi<RepoIssue[]>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=${encodeURIComponent(state)}`),
 
   getChatSessions: () => fetchApi<{ sessions: ChatSession[] }>("/chat/sessions"),
   getChatSessionHistory: (sessionId: string) => fetchApi<{
@@ -113,6 +127,9 @@ export const api = {
   }>(`/chat/sessions/${sessionId}`),
   deleteChatSession: (sessionId: string) => fetchApi<{ ok: boolean }>(`/chat/sessions/${sessionId}`, {
     method: "DELETE",
+  }),
+  stopChatSession: (sessionId: string) => fetchApi<{ ok: boolean; session_id: string; status: string }>(`/chat/sessions/${sessionId}/stop`, {
+    method: "POST",
   }),
   getHealth: () => fetchApi<{
     status: string;

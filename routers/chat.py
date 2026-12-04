@@ -102,6 +102,17 @@ async def get_session_history(session_id: str, request: Request):
     return {"session_id": session_id, "history": visible}
 
 
+@router.post("/sessions/{session_id}/stop")
+async def stop_session(session_id: str, request: Request):
+    session = request.state.session
+    if not session.get("user"):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    from infrastructure.redis import set_run_cancelled
+    await set_run_cancelled(session_id)
+    return {"ok": True, "session_id": session_id, "status": "stopping"}
+
+
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str, request: Request):
     session = request.state.session
